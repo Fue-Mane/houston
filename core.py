@@ -99,6 +99,8 @@ CREATE TABLE IF NOT EXISTS gsc_pages_c (prop INTEGER, date TEXT, page INTEGER, d
     impressions INTEGER, position REAL, PRIMARY KEY (prop, date, page, device)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS gsc_queries_c (prop INTEGER, date TEXT, query INTEGER, page INTEGER, device INTEGER,
     clicks INTEGER, impressions INTEGER, position REAL, PRIMARY KEY (prop, date, query, page, device)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS gsc_searches_c (prop INTEGER, date TEXT, query INTEGER, clicks INTEGER, impressions INTEGER,
+    position REAL, PRIMARY KEY (prop, date, query)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS gsc_pulls (pulled_at TEXT, property TEXT, table_name TEXT, start_date TEXT, end_date TEXT,
     rows INTEGER);
 CREATE TABLE IF NOT EXISTS ga4_totals (property TEXT, date TEXT, sessions INTEGER, active_users INTEGER,
@@ -116,6 +118,10 @@ CREATE TABLE IF NOT EXISTS ga4_pulls (pulled_at TEXT, property TEXT, table_name 
 CREATE TABLE IF NOT EXISTS ga4_pull_errors (pulled_at TEXT, property TEXT, table_name TEXT, start_date TEXT,
     end_date TEXT, error TEXT);
 CREATE INDEX IF NOT EXISTS ix_ga4_items_id ON ga4_items (item_id);
+CREATE TABLE IF NOT EXISTS ga4_items_ro (property TEXT, date TEXT, item_id TEXT, item_name TEXT, items_viewed INTEGER,
+    items_added_to_cart INTEGER, items_purchased INTEGER, item_revenue REAL, pulled_at TEXT,
+    PRIMARY KEY (property, date, item_id, item_name));
+CREATE INDEX IF NOT EXISTS ix_ga4_items_ro_id ON ga4_items_ro (item_id);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE INDEX IF NOT EXISTS ix_values_code ON product_values (code);
 CREATE INDEX IF NOT EXISTS ix_log_target ON change_log (target);
@@ -133,6 +139,9 @@ COMPACT_VIEWS = {
         CASE WHEN t.impressions > 0 THEN 1.0 * t.clicks / t.impressions ELSE 0 END AS ctr, t.position
         FROM gsc_queries_c t JOIN dict p ON p.id = t.prop JOIN dict q ON q.id = t.query JOIN dict g ON g.id = t.page
         JOIN dict d ON d.id = t.device""",
+    "gsc_searches": """CREATE VIEW gsc_searches AS SELECT p.value AS property, t.date, q.value AS query, t.clicks,
+        t.impressions, CASE WHEN t.impressions > 0 THEN 1.0 * t.clicks / t.impressions ELSE 0 END AS ctr, t.position
+        FROM gsc_searches_c t JOIN dict p ON p.id = t.prop JOIN dict q ON q.id = t.query""",
     "ga4_landing": """CREATE VIEW ga4_landing AS SELECT p.value AS property, t.date, g.value AS landing_page,
         ch.value AS channel, t.sessions, t.active_users, t.engaged_sessions, t.key_events, t.purchases, t.revenue
         FROM ga4_landing_c t JOIN dict p ON p.id = t.prop JOIN dict g ON g.id = t.page JOIN dict ch ON ch.id = t.channel""",
@@ -221,6 +230,12 @@ def write_compact(c, table, prop, start, end, rows):
         c.executemany("INSERT OR REPLACE INTO gsc_queries_c VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                       [(pid, r["date"], qs[str(r["query"])], pages[str(r["page"])], devs[str(r["device"])],
                         r["clicks"], r["impressions"], r["position"]) for r in rows])
+    elif table == "gsc_searches":
+        qs = ids(c, "gsc_query", [r["query"] for r in rows])
+        c.execute("DELETE FROM gsc_searches_c WHERE prop = ? AND date BETWEEN ? AND ?", (pid, start, end))
+        c.executemany("INSERT OR REPLACE INTO gsc_searches_c VALUES (?, ?, ?, ?, ?, ?)",
+                      [(pid, r["date"], qs[str(r["query"])], r["clicks"], r["impressions"], r["position"])
+                       for r in rows])
     elif table == "ga4_landing":
         merged = {}  # action links fold into one line per day and channel; sums stay the same
         for r in rows:

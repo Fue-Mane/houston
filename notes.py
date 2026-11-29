@@ -20,7 +20,7 @@ import pandas as pd
 
 import core
 
-KINDS = ["Google update", "Our change", "Data", "Business"]
+KINDS = ["Google update", "Our change", "Data", "Business", "Social"]
 ALL = "All pages"
 GOOGLE_URL = "https://status.search.google.com/incidents.json"
 

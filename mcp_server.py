@@ -30,8 +30,12 @@ TABLE_NOTES = {
     "pending": "Changes waiting in Houston's Review and push.",
     "change_log": "Every change pushed from Houston, with result (Done/Check/Failed) and backup file.",
     "gsc_totals": "Search Console, whole site per day (web search). Includes anonymised queries, so it matches "
-                  "the Search Console graph. position = average position that day.",
-    "gsc_pages": "View. Search Console per day, page and device (DESKTOP/MOBILE/TABLET). Includes anonymised queries. "
+                  "the Search Console graph. position = average position that day. One property since 3 Nov 2026, "
+                  "sc-domain:biomania.ro; days up to settings.gsc_www_history_until come from "
+                  "https://www.biomania.ro/ (the same applies to every gsc_ table).",
+    "gsc_pages": "View. Search Console per day and page; device is blank since 3 Nov 2026, because asking Google for "
+                 "the device too loses about two thirds of the clicks. Includes anonymised queries, so it adds up "
+                 "to about gsc_totals. Starts 5 Jul 2025 (older days were the per-device kind and were dropped). "
                  "ctr is clicks/impressions.",
     "gsc_queries": "View. Search Console per day, query, page and device. Google leaves out anonymised queries here, "
                    "so sums are lower than gsc_pages/gsc_totals. Weight position by impressions when aggregating.",
@@ -44,16 +48,28 @@ TABLE_NOTES = {
                    "query this joined to dict instead of the view.",
     "gsc_queries_c": "Internal compact storage behind the gsc_queries view (ids instead of text). For heavy questions, "
                      "aggregate here first and join dict only for the rows you return.",
+    "gsc_searches": "View. Search Console per day and search, without the page: Google counts each search once and "
+                    "position is the site's best result for it (like the Queries tab). Leaves out anonymised "
+                    "queries. Use it for how often a search showed us; use gsc_queries for which pages showed.",
+    "gsc_searches_c": "Internal compact storage behind the gsc_searches view (ids instead of text).",
     "ga4_landing_c": "Internal compact storage behind the ga4_landing view (ids instead of text).",
     "settings": "Houston settings, e.g. the backup folder and the last backup.",
     "ga4_landing": "View. GA4 per day, landing page (path, e.g. /produs.html) and channel (Organic Search, Direct, ...). "
-                   "Join to products on url_key: landing_page = '/' || url_key || '.html'. Visits that started on "
+                    "Join to products on the served address: landing_page = '/' || url_path (product_values, "
+                   "code 'url_path', which already ends in .html). url_key misses products served elsewhere. "
+                   "Visits that started on "
                    "Magento compare/wishlist/stock-alert/send-to-friend links are one row per day and channel with "
                    "landing_page = '(Magento action links)' (months pulled before 9 Oct 2026 may still hold them "
                    "one URL per row).",
     "ga4_pull_errors": "Every GA4 request Google refused: when, which table, which dates, and Google's message.",
     "ga4_items": "GA4 per day and product as the shop sends it (item_id, item_name): views, add-to-carts, "
                  "purchases, item revenue. item_id is the Magento product ID: join products on product_id.",
+    "ga4_items_ro": "The same as ga4_items, for visitors in Romania only (GA4 country = Romania). Product Analysis "
+                    "uses this one: its rule is Romanian visitors only.",
+    "url_inspections": "Search Console URL Inspection, one row per inspection of a product page (weekly run and "
+                       "the Inspect button): verdict, coverage_state, last_crawl (Google's latest visit, UTC), "
+                       "google_canonical against user_canonical, rich_verdict and rich_items (JSON with issues). "
+                       "error is filled when Google refused that page.",
     "ga4_site_search": "GA4 per day: searches typed into the shop's own search box (view_search_results).",
     "ga4_pulls": "Every GA4 pull: when it ran, which table, the date range and row count.",
 }
@@ -61,6 +77,27 @@ TABLE_NOTES = {
 from winmentor import TABLE_NOTES as _WM_NOTES; TABLE_NOTES.update(_WM_NOTES)
 try:  # changes made by hand (Catalogue > Change log, tab Made by hand): what the new tables hold
     from hand_changes import TABLE_NOTES as _HC_NOTES; TABLE_NOTES.update(_HC_NOTES)
+except Exception:  # noqa: BLE001  (a description must never stop the server)
+    pass
+try:  # Check Google (Product Analysis > Product page, tab Comparisons): what its tables hold
+    from serp_check import TABLE_NOTES as _SC_NOTES; TABLE_NOTES.update(_SC_NOTES)
+except Exception:  # noqa: BLE001  (a description must never stop the server)
+    pass
+try:  # Search Console result types (search appearance): what its tables hold
+    from search_types import TABLE_NOTES as _ST_NOTES; TABLE_NOTES.update(_ST_NOTES)
+except Exception:  # noqa: BLE001  (a description must never stop the server)
+    pass
+try:  # Instagram (Marketing > Instagram) and the content log: what their tables hold
+    from instagram import TABLE_NOTES as _IG_NOTES; TABLE_NOTES.update(_IG_NOTES)
+except Exception:  # noqa: BLE001  (a description must never stop the server)
+    pass
+try:  # Orders from social media (Sales > Website): the GA4 order tables
+    from social_orders import TABLE_NOTES as _SO_NOTES; TABLE_NOTES.update(_SO_NOTES)
+except Exception:  # noqa: BLE001  (a description must never stop the server)
+    pass
+try:  # Ordering (Stock and orders > Order list and Suppliers): what their tables hold
+    from order_firms import TABLE_NOTES as _OF_NOTES; TABLE_NOTES.update(_OF_NOTES)
+    from order_list import TABLE_NOTES as _OL_NOTES; TABLE_NOTES.update(_OL_NOTES)
 except Exception:  # noqa: BLE001  (a description must never stop the server)
     pass
 

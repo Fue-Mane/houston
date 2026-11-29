@@ -88,7 +88,8 @@ def page_winmentor():
         "list": "List", "rows": st.column_config.NumberColumn("Rows"), "databases": "Databases",
         "first": "First period", "last": "Last period"})
     st.caption("Monthly lists: one copy per month, the newest. Stock lists: one copy per day. "
-               "Other lists: only the newest copy.")
+               "Other lists: only the newest copy. Last period also shows which delivery that copy came from; "
+               "a list the courier couldn't read keeps the older copy.")
     if cov["codes"]:
         un = dict(cov["unmatched_sales_lines"])
         st.markdown("**Codes**: " + " · ".join(f"{comp}: {n:,} products with an EAN" + (f", {un[comp]:,} sale lines "

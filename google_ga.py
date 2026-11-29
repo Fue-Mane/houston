@@ -3,7 +3,11 @@
 - ga4_totals       whole site per day. To check against GA4's own reports.
 - ga4_landing      per landing page and channel (Organic Search, Direct, Paid Search ...).
 - ga4_items        per product as the shop sends it to GA4 (item ID and name).
+- ga4_items_ro     the same, for visitors in Romania only (GA4 country = Romania): Product Analysis uses it.
 - ga4_site_search  searches typed into the shop's own search box (view_search_results events).
+- ga4_transactions        per order (transaction ID = the shop's order number): channel, source, medium and
+                          campaign of the visit that bought. Sales > Website, Orders from social media.
+- ga4_transactions_first  per order: channel and source of the buyer's first visit.
 Every pull is recorded in ga4_pulls, every refusal in ga4_pull_errors. Each table resumes where its own
 pulls ended, so a pull that stopped halfway is finished by the next Update.
 
@@ -39,6 +43,16 @@ class QuotaReached(Exception):
     pass
 
 
+TX_FILTER = {"notExpression": {"filter": {"fieldName": "transactionId",   # purchases with an order number
+                                         "stringFilter": {"matchType": "EXACT", "value": "(not set)"}}}}
+TX_SCHEMA = """
+CREATE TABLE IF NOT EXISTS ga4_transactions (property TEXT, date TEXT, transaction_id TEXT, channel TEXT, source TEXT,
+    medium TEXT, campaign TEXT, purchases INTEGER, revenue REAL, pulled_at TEXT,
+    PRIMARY KEY (property, date, transaction_id, channel, source, medium, campaign));
+CREATE TABLE IF NOT EXISTS ga4_transactions_first (property TEXT, date TEXT, transaction_id TEXT, first_channel TEXT,
+    first_source TEXT, purchases INTEGER, revenue REAL, pulled_at TEXT,
+    PRIMARY KEY (property, date, transaction_id, first_channel, first_source));
+"""
 SESSION_METRICS = ["sessions", "activeUsers", "engagedSessions", "keyEvents", "ecommercePurchases", "purchaseRevenue"]
 REPORTS = {
     "ga4_totals": {"dims": ["date"], "metrics": SESSION_METRICS},
@@ -48,10 +62,21 @@ REPORTS = {
                              "filter": _prefix_filter("landingPage"), "insert_dim": ACTION_LINKS}},
     "ga4_items": {"dims": ["date", "itemId", "itemName"],
                   "metrics": ["itemsViewed", "itemsAddedToCart", "itemsPurchased", "itemRevenue"]},
+    "ga4_items_ro": {"dims": ["date", "itemId", "itemName"],
+                     "metrics": ["itemsViewed", "itemsAddedToCart", "itemsPurchased", "itemRevenue"],
+                     "filter": {"filter": {"fieldName": "country",
+                                           "stringFilter": {"matchType": "EXACT", "value": "Romania"}}}},
     "ga4_site_search": {"dims": ["date", "searchTerm", "eventName"], "metrics": ["eventCount"],
                         "filter": {"filter": {"fieldName": "eventName",
                                               "stringFilter": {"matchType": "EXACT", "value": "view_search_results"}}},
                         "drop_last_dim": True},
+    # Orders and where they came from (Sales > Website, Orders from social media; see social_orders.py)
+    "ga4_transactions": {"dims": ["date", "transactionId", "sessionDefaultChannelGroup", "sessionSource",
+                                  "sessionMedium", "sessionCampaignName"],
+                         "metrics": ["ecommercePurchases", "purchaseRevenue"], "filter": TX_FILTER},
+    "ga4_transactions_first": {"dims": ["date", "transactionId", "firstUserDefaultChannelGroup",
+                                        "firstUserSource"],
+                               "metrics": ["ecommercePurchases", "purchaseRevenue"], "filter": TX_FILTER},
 }
 
 
@@ -158,10 +183,12 @@ def _log_error(prop, table, m_start, m_end, pulled_at, error):
 
 
 def pull(prop, start=None, end=None, progress=lambda f, t: None, data=None):
-    """Pull into the four tables, replacing rows already stored for those dates.
+    """Pull into every table, replacing rows already stored for those dates.
     With no start given, each table resumes where its own pulls ended (the first time: about 16 months).
     Stops cleanly when Google's hourly or daily Analytics allowance is nearly used up."""
     data = data or services()[0]
+    with closing(core.connect()) as c:
+        c.executescript(TX_SCHEMA)
     today = datetime.date.today()
     end = end or today - datetime.timedelta(days=1)
     plan = {t: google_auth.month_chunks(start or _table_resume(prop, t, today), end) for t in REPORTS}

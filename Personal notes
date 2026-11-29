@@ -1,5 +1,19 @@
 ### Thing to Fix:
-1. Reorganise product order in categories - for eg: 'Bautura Vegetala' category opens with creme de gatit.
+1. Reorganise product order in categories (on site) - for eg: 'Bautura Vegetala' category opens with creme de gatit.python.exe apply_types_patch.py
 2. Gateste cu biomania! Pagina cu diverse retete care sa foloseasca retetele biomania.
 3. API to request data from houston/ export data charts directly to csv/excel.
 4. To the data health add a scanner for product missing attributes. (including sharing url key)
+5. Copy masiv de pe biovicta https://biovicta.ro/
+6. Blog writer in houston
+6. cod tva unic dupa supplier (pentru pagina de orders, un mod sigur de identifica supplieru)
+7. toate lucrurile numite de maicamea in footer legate the cookies etc
+8. cauta interogari pentru care biomania nu apare; vezi searchconsole
+9. product analysis, trending on google, recent performance
+10. pt sectiunile de faq, gasit un mod de a cauta cum sa acopar cat mai multe keyworduri
+11. claude mesaj automat catre followeri noi cu reviewuri/exemple de de 3/4 templateuri de mesaje in functie de cont
+12. FIX cand apesi scrie o recenzie pe mobile nu se intamapla nimic
+13. Stape
+14. Sectiunea de customers (customer analysis & customer automation)
+15. verificare taguri ibm
+16. verificare taguri vanzari andrada
+

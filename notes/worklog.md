@@ -7,19 +7,24 @@ How this file works:
 
 ## Current state
 
-- **Houston v1** runs on Stefan's PC: Streamlit app, with the Catalogue section and Google Search Console.
+- **Houston v1** runs on Stefan's PC: a Streamlit app. Sections include Sales, Marketing (Search Console, Analytics, Ads), Product Analysis (Overview, Product page, URL Analysis), Catalogue, and Data (Data health).
 - **Store connection:** Magento 1 XML-RPC API, user `biomania-script` with role `catalog-read-update`. Writes happen only through Review and push. Each push backs up the old values, reads the change back and logs it.
 - **Storage:** everything is in `data/houston.db` (SQLite).
 - **Catalogue copy:** loaded 22 Oct 2026 21:27, live products only (513).
-- **Search Console:** connected 9 Oct 2026, signed in as nicoleta@biomania.ro. The data Houston holds is from the property https://www.biomania.ro/ (corrected 31 Oct 2026: this line used to say sc-domain:biomania.ro).
-  - Data from 2025-06-10 to 2026-10-22, apart from a gap from 2026-06-23 to 2026-09-08.
-  - The last-28-days totals match the Search Console graph.
+- **Search Console (since 3 Nov 2026):** Houston holds one property, sc-domain:biomania.ro. The sign-in is siteOwner, verified through Cloudflare.
+  - Days up to 8 Sep 2026 come from https://www.biomania.ro/; that property was re-added on 3 Nov, and settings.gsc_www_history_until marks the cut. Later days come from sc-domain.
+  - gsc_totals and gsc_queries run from 10 Jun 2025. gsc_pages is per day and page, with no device, from 5 Jul 2025. gsc_searches (per day and search, each search counted once) runs from 5 Jul 2025.
+  - Nothing exists for 23 Jun – 8 Sep 2026.
+- **Google Analytics:** connected 9 Oct 2026 (property 390051981). ga4_items_ro (per product, Romania only) added 3 Nov 2026.
+- **Google Ads:** not connected yet.
+- **URL Inspection:** table url_inspections. First run 3 Nov 2026, covering 513 pages: 514 Pass, 1 discovered but not indexed, five rich-result warnings on 512 pages each. The weekly run is on Product Analysis > URL Analysis.
+- **Product Analysis (build plan step 5):** Phases A, B and C built. Brief: https://claude.ai/artifact/5dXVMUaFdStxgL9ToF7ZjT. Phase D is next.
+  - The product page tabs: The chain, Sales and stock, eMAG and website, Bought together, Seasons, SEO quality, Did our changes work, Google, Data checks.
 - **Claude's access:** read-only, through the Houston MCP connection in the Claude desktop app. Claude can also write this log. Claude cannot change the catalogue or reach the live store.
 - **Naming and meta work:** done for plant drinks (33), flakes (23), pasta (44), gnocchi (2), vinegars (6), cooking creams (5) and Happymais meta descriptions (4).
   - Next group is **Orez, 10 products**. The order of the remaining groups is in the 30 Sep session log §6.
-- **Google Analytics:** connected 9 Oct 2026 (property 390051981). **Google Ads:** not connected yet.
 - **WinMENTOR link:** since 17 Oct 2026, a courier on the office PC uploads WinMENTOR data to Google Cloud Storage bucket `bwe` (project houston-511111) at logon and at 16:00. History is backfilled to 2026_08.
-  - Houston's loader (`winmentor.py`) copies the zips into the `wm_*` tables. Last load 22 Oct 2026 01:39–01:46: 219 zips, up to the 21 Oct 16:00 run. Pages: WinMENTOR and Orders.
+  - Houston's loader (`winmentor.py`) copies the zips into the `wm_*` tables. Pages: WinMENTOR and Orders.
   - The data is being validated before more is built on it: register at https://claude.ai/artifact/FHB6pT6FQ4e379MXfQiTRv.
 
 ## Decisions
@@ -54,9 +59,13 @@ How this file works:
 
 ## Open items
 
-- **Search Console gap, 2026-06-23 to 2026-09-08:** no data. Re-pulled on 24 Oct (0 rows); on 31 Oct Google sent nothing for these dates even with unfinished data allowed (test_gsc_gap.py), while the weeks on either side match Houston exactly.
-  - Treated as lost unless the Search Console graph for https://www.biomania.ro/ shows those dates later. Houston can't read sc-domain:biomania.ro (the sign-in is an unverified user there).
-  - No comparison may span this window.
+- **Product Analysis, Phase D (next, in a fresh chat):** the brief's Phase D: comparisons with resellers and competitors, trends, Check Google, and the sources set up on its second tab.
+  - Setup on 30 Oct: DataForSEO credentials are in secrets/. The Merchant API is enabled; its admin and website checks, a new sign-in and the registration remain. The Google Ads API isn't started.
+- **Not built from the brief's Google's view:** Search Console's result-type split (Merchant listings, Product snippets) and the Generative AI report import.
+- **Install to confirm:** houston-url-analysis-2.zip (url_checks.py, views_url.py, url_inspection.py), delivered 3 Nov 23:57.
+- **„apa de cocos”:** CTR about 0.2% at position 2–3 (coconut water 3039714). The cause is a guess until the results page is seen (Phase D, Check Google).
+- **September hand edits:** not entered (decided 31 Oct), so Did our changes work has no record of the 27–30 Sep changes.
+- **Search Console gap, 2026-06-23 to 2026-09-08:** no data from either property. Treated as lost; no comparison may span this window.
 - `biomania-benchmark-2026-09-19.md` (the frozen benchmark) is missing from the project.
 - Test product `23347474775755848` ("Produs test termen expirare") is enabled and visible in catalogue and search.
 - `fara_gluten` is set on 3 of 516 live products, while 169 have "gluten" in the name.
@@ -69,12 +78,12 @@ How this file works:
   - 0039829's URL contains `lapte-de-cocos`.
 - **Item 5.1 data findings:** 30 Sep log §3.
 - **Item 10** (old product URLs): open.
+- **Page addresses:** 20 products are served at a url_path different from url_key + ".html". A Data health attribute checker is to be built in the Data health chat.
 - **Measurement:** November reading of the 33 plant drinks. It decides the FAQ rollout.
 - **Houston backlog:**
   - alt texts in Bulk edit;
-  - Google Analytics and Google Ads tables.
+  - the Google Ads connection.
 - **WinMENTOR link (17 Oct 2026):**
-  - **Houston side:** a loader that reads `bwe` into Houston's database. Houston needs its own read access to the bucket.
   - **Questions for the WinMENTOR operator:** a Romanian message was drafted 17 Oct and is not yet sent. It covers:
     - series V-MKTP, document type AE and the sales flag "S"
     - how biomania.ro and eMAG orders are entered
@@ -851,3 +860,710 @@ Plant drinks, flakes, pasta, gnocchi, vinegars and cooking creams, plus canonica
 - **Tested** in Streamlit 1.66.1's test runner on stand-in data: both pages, the window's button (the dialog's own rerun emulated), the edit box with prediction and checks, Edit in Catalogue, picker and link.
 - **Decision (Stefan, 31 Oct):** the 9 drafts of hand edits are not entered. Phase C's "did our changes work" has no record of the September edits unless they are entered later.
 - **Found, left as it is:** app.py's section-colour CSS (nth-of-type 3–7) can't match in Streamlit 1.66.1, because each section header sits alone in its own div; every header keeps the default grey border.
+
+### 2026-11-03 18:45 — Searches counted once (houston-searches.zip); merge script checked against Copilot's code; per-page clicks checked on Houston's side
+- **Copilot's changes of 3 Nov 18:33 checked** against the Search Console work: same tables and columns; google_sc.pull now resumes each table from its own data and paginates; gaps_inside also counts incomplete_ranges. The merge script needed one change: it writes the last day of the old property's history to settings (gsc_www_history_until), not meta, which catalogue loads rewrite.
+- **Built, not yet installed:** houston-searches.zip = apply_searches_patch.py (core.py, google_sc.py, analysis.py, views_analysis.py, mcp_server.py; all-or-nothing, .bak kept, safe twice), merge_search_console.py, test_gsc_dimensions.py.
+- **New table gsc_searches** (gsc_searches_c + view): per day and search, without the page, so Google counts each search once and gives the site's best position, as in the Queries tab. No device dimension, because combining dimensions loses data (see below).
+- **Pulls after the merge:** days up to settings.gsc_www_history_until are asked of https://www.biomania.ro/ and stored under sc-domain:biomania.ro, later days of sc-domain; a month that straddles the day is split. A first Update fills gsc_searches for 16 months this way, so the year-earlier figures exist. Update on the old property is refused after the merge, and Update on sc-domain is refused until the merge has run.
+- **Overview:** rising and question searches use gsc_searches, so each search is counted once. New column Our pages (how many of our pages showed, from gsc_queries) plus the page shown most. A click on a search lists every page of ours for it, each counted on its own; a click on a product page opens the window. Before the first Update, the page says to press Update.
+- **Per-page clicks, checked:** Houston stores every row Google sends (gsc_pulls against stored rows: Sep 5,813 = 5,813, Oct 7,991 = 7,991, and the same for queries). So the shortfall is in what Google sends. Third-party reports (Fivetran's product team; not Google's documentation) say the API returns far fewer clicks when page is combined with another dimension; gsc_pages asks for page and device together. test_gsc_dimensions.py asks Google for Oct 2026 seven ways, for both properties. Waiting for its output before changing gsc_pages.
+- **Tested** on stand-in data with the 3 Nov versions of the five files: refusals before and after the merge, history asked of the old property with the month cut on 8 Sep, rows stored under sc-domain, searches counted once against pages counted per page, the Overview's click from a search to its pages to the product window, the dimension test writing nothing.
+
+### 2026-11-03 19:57 — Update refused the old property (403); fix delivered, history waits for access
+- **merge_search_console.py ran:** Houston holds one Search Console property, sc-domain:biomania.ro, 432 days from 2025-06-10 to 2026-11-01; settings.gsc_www_history_until = 2026-09-08.
+- **The first Update after apply_searches_patch.py failed** with 403 on https://www.biomania.ro/: "User does not have sufficient permission". The new gsc_searches table asks the old property for its history, and Houston's Google sign-in can no longer read it (it was siteOwner on 31 Oct). The failure came on the first request, so nothing was written (gsc_searches_c empty, no new gsc_pulls rows).
+- **Delivered apply_history_fix_patch.py** (google_sc.py, analysis.py, views_analysis.py; all-or-nothing, .bak kept, safe twice).
+  - If Google refuses the old property, Update skips that history after the first refusal, pulls every newer day from sc-domain, then reports which tables lack history and how to restore access.
+  - A table counts as having its history once it holds days up to the cut day (the merged tables do) or a pull of them has completed; otherwise the history is asked again at the next Update.
+  - The Overview says when there are no per-search figures for a year earlier, instead of showing every search as risen.
+- **Tested** on stand-in data: old property refused, still refused, then allowed again (history fetched once, not asked again).
+- **To restore the history:** in Search Console, with the Google account Houston uses, add the URL-prefix property https://www.biomania.ro/ again. Google says a removed property re-verifies on re-adding while it still has a verified owner; third-party reports say a URL-prefix property under a DNS-verified domain verifies at once. Not yet done.
+
+### 2026-11-03 20:08 — Search Console sources confirmed; per-page clicks explained (the device dimension); per-page fix delivered
+- **Stefan re-added https://www.biomania.ro/ in Search Console and pressed Update (3 Nov 20:02:59).** gsc_searches filled in 18 requests, 303,734 rows, 5 Jul 2025 – 1 Nov 2026. The other tables pulled 29 Oct – 2 Nov from sc-domain.
+- **Where each day comes from:** settings.gsc_www_history_until = 2026-09-08.
+  - gsc_totals, gsc_pages and gsc_queries: 10 Jun 2025 – 22 Jun 2026 (378 days) from https://www.biomania.ro/, filed under sc-domain by the merge; 9 Sep – 1 Nov 2026 (54 days) from sc-domain.
+  - gsc_searches: 5 Jul 2025 – 22 Jun 2026 (353 days) from https://www.biomania.ro/, pulled by that Update; from 9 Sep 2026, sc-domain.
+  - Nothing exists for 23 Jun – 8 Sep 2026.
+- **test_gsc_dimensions.py, October 2026:**
+
+| Asked per | sc-domain clicks / impressions | www clicks / impressions |
+|---|---|---|
+| no dimension (site total) | 570 / 54,986 | 561 / 54,240 |
+| day | 570 / 54,986 | 561 / 54,240 |
+| page | 573 / 58,264 | 564 / 57,348 |
+| day and page | 573 / 58,264 | 564 / 57,348 |
+| day, page and device (gsc_pages) | 183 / 38,156 | 180 / 37,608 |
+| day and search (gsc_searches) | 182 / 36,005 | 179 / 35,563 |
+| day, search, page and device (gsc_queries) | 183 / 38,156 | 180 / 37,608 |
+
+  Houston held exactly what Google sent for every sc-domain table.
+- **Reading:** asking per page alone is complete, and asking the device as well keeps about a third of the clicks and two thirds of the impressions. Every per-product click figure Houston showed so far, including the ones quoted in the step 5 brief, was about a third of the real figure. Searches are always partial: Google leaves out the searches it won't name whenever the search is asked for (about two thirds of clicks here). Page plus device landing on almost the same number as per search (183 against 182) suggests the same filter; that is a reading, not documented.
+- **Delivered apply_pages_fix_patch.py** (google_sc.py, mcp_server.py; all-or-nothing, .bak kept, safe twice).
+  - gsc_pages is pulled per day and page, with the device left blank; nothing in Houston read the device.
+  - The next Update fetches gsc_pages again for the 16 months Google keeps: up to 8 Sep 2026 from www, after that from sc-domain. Then it deletes the per-page days older than that (10 Jun – 4 Jul 2025), which can't be fetched again, and sets settings.gsc_pages_layout = 'date,page'.
+  - If the old property is refused, the re-fetch isn't finished and is tried again at the next Update.
+- **Tested** on stand-in data: one full re-fetch, device blank, older days dropped, no second re-fetch; the refusal and search tests still pass.
+
+### 2026-11-03 20:14 — Per-page fix confirmed; correction about the brief's example; Search Console item closed
+- **Per-page fix ran (Update of 3 Nov 20:11:44):** settings.gsc_pages_layout = 'date,page'; gsc_pages runs from 5 Jul 2025 with the device blank. Per-page clicks now match the site total: Oct 2026 573 against 570, Oct 2025 1,192 against 1,188.
+- **October 2026, per page against the old per-device-and-search kind:**
+
+| Pages | Clicks now | Clicks before | Impressions now | Impressions before |
+|---|---|---|---|---|
+| Product | 182 | 42 | 19,478 | 12,182 |
+| Blog | 160 | 62 | 26,961 | 18,063 |
+| Category | 142 | 42 | 8,548 | 5,897 |
+| Homepage | 70 | 35 | 2,167 | 1,502 |
+
+  The gain is uneven across products.
+- **Correction to the entry of 20:08:** it said the per-product figures quoted in the step 5 brief were about a third of the real ones. Not for the brief's example: Isola Bio coconut water 500 ml (3039714), 9 Sep – 22 Oct 2026, now has 4,230 impressions and 11 clicks at position 2.5, against 3,970 and 10 in the brief.
+- **For Phase C:** year-earlier comparisons set sc-domain (2026, from 9 Sep) against www (2025). On the same October, sc-domain counts 1.6% more clicks and 1.4% more impressions. A marker on 9 Sep 2026 should say so.
+
+### 2026-11-03 20:28 — Step 5, Phase C part 1 built: chain, eMAG against website, bought together, seasons (houston-phase-c1.zip)
+- **Phase C split in two installs.** Part 1 (built): items 6 chain, 7 eMAG against the website, 8 bought together, 9 seasons. Part 2 (next): 10 rules check, 11 URL Inspection weekly run, 12 did our changes work, which needs the inspection data.
+- **Built, not yet installed:** houston-phase-c1.zip = product_blocks.py (data), views_blocks.py (pages), apply_blocks_patch.py (core.py, google_ga.py, sales.py, analysis.py, views_analysis.py, mcp_server.py; all-or-nothing, .bak kept, safe twice).
+- **New Google Analytics table ga4_items_ro:** per product, with dimensionFilter country = Romania. The next Analytics Update fills it for 16 months. If Google refuses the country filter on item metrics, the Analytics page shows the error and the chain says the figures come after the next Update.
+- **Product page tabs:** The chain, Sales and stock, eMAG and website, Bought together, Seasons, Google, Data checks.
+- **The chain:** weeks Monday to Sunday from 14 Sep 2026 (the first full week after the Search Console gap), plus a total row and the same 52-week-earlier weeks of 2025.
+  - Searched on biomania.ro: GA4 site searches whose words include all the content words of one of the product's main searches.
+  - Shown and clicked: Search Console for the product page (gsc_pages, now per page without device).
+  - Viewed, added to cart, bought: ga4_items_ro. Website units: WinMENTOR lines with channel Website, by doc_date.
+  - "From one link to the next" sets the rates against the same weeks a year earlier (the product's own baseline, not other products). Stock now comes from health_products.
+  - Weeks that Google Analytics or WinMENTOR don't hold in full are blank, not zero.
+- **Main searches:** the product page's top 3 searches by impressions in the window, those made only of words in the product's name first; brand, weight, linking words and 'biomania' searches are left out (the brief's decision).
+- **eMAG and website:** units per month and the average invoice price without VAT per channel, newest 12 months.
+- **Overview:** new list "Sold on eMAG Marketplace, hardly on the website": at least 10 units on eMAG Marketplace and at most a quarter of that on the website, newest 12 months, clickable. New columns Viewed, Added to cart and Bought (GA4), from ga4_items_ro for the window.
+- **Bought together:** sales.bundles() gained only_code (one product's pairs, with the codes; df.attrs['product_orders']). The Sales page's call is unchanged. The parameter is not called code, because the function's own loops use that name: caught in testing.
+- **Seasons:** website units per calendar month, year by year, from sales_units; below 30 units in all, the page says it's too few to read a season.
+- **Tested** on stand-in data: the chain with and without Romania-only figures, the year-earlier row, channels and prices, the eMAG list, bought together (product and Sales page calls), seasons, the Overview columns, the Analytics pull sending the Romania filter, and every tab rendering.
+
+### 2026-11-03 20:59 — Phase C part 1 fixed after review: chain as one chart, year-earlier cards, periods shown, units not rates
+- **Stefan's review of part 1 on the coconut water (3039714):** the table looked wrong for a best seller, the second chart repeated the table, the year-earlier comparison was a single sentence, and the eMAG tab hid its period.
+- **The figures checked, and they are right:**
+  - Search Console, the page: 9 Sep – 22 Oct 4,230 impressions and 11 clicks at about position 2.5.
+  - gsc_searches for „apa de cocos” and „apă de cocos”, counted once: 400–718 impressions a week at position 1.8–3.7, and 0–2 clicks a week, 14 Sep – 1 Nov 2026.
+  - url_path equals url_key + .html; the EAN maps to code 3039714 only.
+  - Units, Nov 2025 – Oct 2026 (sales_units): BEBETEI 1,929, B2B 1,577, Website 51, eMAG Marketplace 7. The website hasn't sold it since Jun 2026 (no website units Jul–Oct). It is a best seller through BEBETEI and B2B.
+  - The tab's 40 website units were Dec 2025 – Nov 2026, because the newest month then counted even when it had only begun.
+- **Mistake found:** the "added to cart per view" and "bought per add to cart" rates divided units by views. Google Analytics' item metrics count units: Google's help says items added to cart is the number of items in add_to_cart events. In the week of 22 Sep 2025, 28 units were added to cart from 8 views. The rates are removed; the labels say units.
+- **Delivered houston-phase-c1-fix.zip** (replacements for product_blocks.py and views_blocks.py, no patch).
+  - The chain: one chart with a panel per step, each on its own scale. This year is a green line with its values written on it; the same weeks a year earlier are a grey dashed line. Position runs top-down. Above the chart, nine cards give each step's total with the change against a year earlier; the period is the heading; the week table is folded away.
+  - Coverage per source: Analytics from ga4_pulls (days with no rows still count as covered), Search Console from gsc_totals' days, WinMENTOR from the newest sale.
+  - eMAG and website: the period is the heading, and only full months count (now Nov 2025 – Oct 2026). Bars show every channel for the same months, website and eMAG Marketplace month by month, and the date of the last website sale.
+  - Bought together and the Overview's eMAG list name their period at the top. Seasons became a year × month grid with the numbers in it, and months WinMENTOR doesn't hold yet are blank.
+- **Tested:** charts drawn with the coconut water's real weekly figures and inspected as images (axes, labels, legend); the data and page tests pass.
+- **Not explained:** CTR of about 0.2% at position 2–3 for „apa de cocos”. Something above the plain result may take the clicks (Shopping ads, product boxes, AI Overview). That is a guess until the results page is checked (Phase D, Check Google).
+
+### 2026-11-03 21:46 — Seasons as stacked channels per month; bought together explained in the tab
+- **Decision (Stefan):** Seasons shows every sales channel, as a stacked bar per month. This replaces the brief's website-only rule.
+- **Delivered houston-phase-c1-fix2.zip** (replacements for product_blocks.py and views_blocks.py).
+  - Seasons: units per full month, the newest 36 months from the product's first sale in them, from sales_units. Stacked bottom to top: BEBETEI, eMAG wholesale, B2B, eMAG Marketplace, Website, People offline, Unknown, in the product window's colours. The month total sits on each bar; the caption notes that shops' orders can come before the season.
+  - Bought together now explains itself ("of the N orders with this product, X also had Y, which is Z%"). When no pair reaches 5 orders, the tab says it is too few to call a pattern; 5 is a rule of thumb, not a measured threshold.
+- **Coconut water (3039714), Nov 2025 – Oct 2026:**
+  - 15 website and eMAG Marketplace invoices had it: website 10, eMAG Marketplace 5. One eMAG Marketplace document had a value of zero or below, so 14 count.
+  - 3 of them had only this product.
+  - Three other products were each in 2 of the 14: Băutură de cocos 1 L, Iris tomato passata 3×200 g and Fior di Loto orange Frollini. That is coincidence, not a bundle.
+
+### 2026-11-03 22:05 — Step 5, Phase C part 2 built: rules check, URL Inspection weekly run, did our changes work (houston-phase-c2.zip)
+- **Built, not yet installed: houston-phase-c2.zip.**
+  - New: url_inspection.py, rules.py, changes_reading.py. Replaced: product_blocks.py (unchanged since fix2) and views_blocks.py.
+  - apply_part2_patch.py changes views_analysis.py (the tabs and the Overview box) and mcp_server.py (the url_inspections note); all-or-nothing, .bak kept, safe twice.
+- **Item 10, rules check (tab SEO quality):** rules.check(sku, rec) returns one row per rule with status Breaks, Check or OK, what Houston found, and where the rule comes from. The rules:
+  - Weight last, written „500 g”, „250 ml” or „1 L”.
+  - Comma-below ș and ț, and diacritics on a list of unambiguous words (fără, băutură, zahăr, ovăz, făină, oțet, smântână, frișcă, adăugat, năut, hrișcă, semințe, roșii, pură).
+  - No double spaces and no final full stop.
+  - Plant drinks (names starting „Băutură”): no „lapte” in the name or meta fields; no „fără lactoză” or „vegan”.
+  - Plant products: no „smântână” or „frișcă”.
+  - „Fără zahăr” (not „adăugat”) only at 0.5 g sugars or less per 100, the figure parsed from c2c_nutritional_values; Check when it can't be found.
+  - „Fără gluten” never next to an allergens field saying it contains gluten or may contain traces.
+  - Meta title empty.
+  - Meta description written, 160 characters or fewer, opening „Cauți …?”, ending „Importator unic Isola Bio.” for Isola Bio and „Livrare gratuită peste 250 lei.” for everything else. No superlatives, price, health or weight wording.
+  - From the content audit: name and meta description not shared with another product, and no invisible characters.
+- **Item 11, URL Inspection:**
+  - Table url_inspections keeps one row per inspection (millisecond stamp), so the history of Google's visits builds up.
+  - The weekly run is on the Overview: it inspects pages not inspected in 7 days, at most 2,000 a day. It stops cleanly at Google's limit, and after three refusals in a row. Each page's address is the url_path Magento serves; the property is sc-domain.
+  - On the product page (tab SEO quality): an "Inspect this page now" button; index status; Google's last visit; canonical, Google's against ours; rich results with their issues; a link to the same inspection in Search Console; the visits seen so far.
+- **Item 12, did our changes work (tab of that name):**
+  - Events come from hand_changes.for_product, one per day. A push counts from its push time; a change by hand from the end of its day.
+  - The clock starts at the first Google visit seen after the change.
+  - Before: the 8 full weeks before the week of the change. After: up to 8 full weeks after the week of the visit. Only weeks Search Console holds are counted, and the page says how many.
+  - The same weeks a year earlier sit alongside. Marks follow the brief's thresholds: impressions +125 a week for more than 75 a week before, doubled for the rest; CTR +2 points with 200 or more impressions in each period; position 2 places better on the main search. Under 8 weeks the marks are "so far". Another change inside the weeks is marked mixed.
+- **Chain chart:** dotted markers on the weeks of this product's changes, site-wide hand entries, Google updates and data notes (chart_notes kinds Google update and Data), with a caption listing them.
+- **Tested** on stand-ins: the rules on a copy of the real coconut-water name and on a breaking plant drink; the weekly run, a repeat run with nothing due, one-page inspection, visit history, refusal and quota stops; events, the reading, marks and mixed; every tab and the Overview button rendering; all earlier Phase C tests still pass.
+- **Not built:** Search Console's result-type split (Merchant listings, Product snippets) and the Generative AI report import, both listed under Google's view in the brief. The September hand edits were never entered (decided), so the 27–30 Sep plant-drink and pasta changes don't appear in Did our changes work unless entered by hand.
+
+### 2026-11-03 23:39 — URL Analysis page in Data health's design; inspection run moved off the Overview (houston-url-analysis.zip)
+- **Decision (Stefan):** a page URL Analysis under Product Analysis, in Data health's design, carrying the URL Inspection data and showing red where data is missing. The weekly Inspect run moves there from the Overview.
+- **Built, not yet installed: houston-url-analysis.zip.**
+  - New: url_checks.py (the checks) and views_url.py (the page). Replaced: views_blocks.py, whose old Overview box is now an empty stub and whose texts point to URL Analysis.
+  - apply_url_patch.py changes views_analysis.py only: adds the page (url_path url-analysis) and removes the box from the Overview. All-or-nothing, .bak kept, safe twice.
+- **The page:**
+  - The pre-flight card is Data health's: same palette and theme, a light per check, the bar of lights, a click on a red check to list its pages with what's wrong.
+  - Tabs: Pre-flight, and How each check works.
+  - Right column: the Inspect button ("Inspect the N pages due"), with pages inspected in the last 7 days, used today out of 2,000, and the last inspection.
+- **13 checks in 4 groups:**
+  - Data from Google: inspected in the last 7 days; Google answered; Google's last visit known.
+  - In Google's index: verdict Pass; page fetched; allowed by robots.txt; indexing allowed; visited in the last 30 days.
+  - Canonical: declared; Google's is ours.
+  - Rich results: found; no errors; no warnings.
+- **Rules of the checks:** each reads the newest inspection Google answered; "Inspected in the last 7 days" and "Google answered" read the newest attempt. The fetch, canonical-declared and rich-results-found checks apply only when Google has a visit.
+- **Tested** on stand-ins: lights before a run and after it; a page not indexed and a canonical elsewhere each show 1; review warnings on every page; the button disabled once every page is fresh; the Overview without the box; all earlier Phase C tests still pass.
+
+### 2026-11-03 23:57 — URL Analysis restructured: data vs Google's decisions, re-read only after a change, rich results by missing field
+- **Stefan's first inspection run (3 Nov, 22:26–23:26):** 515 inspections of 513 pages, no refusals. 514 Pass; 1 "Descoperită – nu este indexată" (discovered, not indexed).
+- **Rich-result warnings on 512 pages each, no errors:**
+  - Product snippets: aggregateRating and review missing.
+  - Merchant listings: hasMerchantReturnPolicy, shippingDetails and validFrom missing.
+- **Answers came in Romanian** (languageCode ro). The call now asks for en-US, so the next run answers in English. The rich-result rows match on the field name, so both languages land in the same row.
+- **Changed products:** 39 products had pushes on 7–9 Oct (name, meta_description); 7 of them hadn't been read by Google since.
+- **Stefan's decisions on URL Analysis:**
+  - The re-read check is red only when the product changed after Google's last visit.
+  - Rich results are split into categories.
+  - The never-visited case merges into one indexing check.
+- **Delivered houston-url-analysis-2.zip** (url_checks.py, views_url.py, url_inspection.py; replacements, no patch).
+  - **Groups:** "Data Houston holds" (inspected in the last 7 days; Google answered) is apart from what Google decided, so the two can't double-count.
+  - **Google's index:**
+    - "All pages indexed" shows Google's reason, and replaces both "Google's last visit known" and "In Google's index".
+    - "Google has read our latest change": red when the last visit is before the product's latest push or hand change, whole-site entries included.
+    - "Indexed pages read without errors".
+    - The robots, noindex and 30-day visit checks are removed; Google's reason covers the first two.
+  - **Canonical:** declared, and Google's is ours; indexed pages only.
+  - **Rich results:** "Rich results found", plus one row per missing field (warning or error) with the result types it was reported in. Indexed pages only.
+- **Tested** with answers shaped like the real ones: one unindexed page, one product changed after Google's visit, five warning rows of 5 pages each, and the English and Romanian messages landing in the same row. The earlier tests pass.
+
+### 2026-11-04 00:55 — Step 5, Phase D: order and Stefan's part laid out; url-analysis-2 confirmed installed
+- **houston-url-analysis-2.zip is installed** (url_checks.py has "Google has read our latest change"; url_inspection.py asks Google for en-US). That open item is closed.
+- **Merchant API:** set up on Stefan's side (4 Nov). Left, and it comes with the Merchant build: Sign in again in Houston, press Register with Merchant Center once, wait 5 minutes (guide 3, steps 4–6).
+- **Google Ads API:** not live yet. Keyword Planner and Trends come as hand exports until it is.
+- **Generative AI report:** hand export only. Google launched it on 3 Jun 2026 (Search Central blog). Third-party reports say it has impressions only (pages, countries, devices, dates) and no API.
+- **Phase D order:** 1 Check Google (DataForSEO), 2 Merchant API, 3 Search Console result types, 4 reader for resellers' and competitors' pages. The Keyword Planner, Trends and Generative AI imports are built when Stefan's files arrive, against the real files. The Ads API pull comes when Basic access is granted.
+- **Asked of Stefan, 4 Nov:**
+  - Keyword Planner historical metrics for 276 searches (keyword-planner-searches.txt). That is every search with at least 10 impressions on a live product page, 14 Sep – 2 Nov 2026, without „biomania” searches and without „da”.
+  - The Generative AI export.
+  - Confirm that the DataForSEO file is secrets/dataforseo.json.
+  - Trends batches come after Keyword Planner, sized from its volumes, so that each batch's shared reference search is close in size to the others.
+- **Measured for Check Google:**
+  - „apa de cocos” and „apă de cocos”, all our pages, from 9 Sep: 4,049 of 4,497 impressions on phones (90%).
+  - Live product pages, named searches: 17,141 of 22,828 (75%).
+  - So Check Google searches as a phone by default.
+- **DataForSEO** (docs page dated 2 Nov 2026):
+  - Live search: $0.002.
+  - AI Overview (load_async_ai_overview): +$0.002, refunded when there is none.
+  - Pixel positions (calculate_rectangles): +$0.002.
+  - Balance (appendix/user_data): free.
+  - Romania = location_code 2642, language ro.
+- **Check Google:** serp_check.py and views_compare.py drafted on 4 Nov, not delivered yet.
+
+### 2026-11-04 01:06 — Google Ads API: developer tokens retired; access now set on the Cloud project
+- **Source:** Google Ads API docs, pages Developer token, Access levels and Brand verification (all last updated 30 Oct 2026), read 4 Nov.
+- **Developer tokens were sunset on 9 Sep 2026.** Access levels now belong to the Google Cloud project that owns the OAuth client (for Houston: project houston). No manager account and no API Center are needed; applications started in API Center aren't processed.
+- **Levels:** enabling the Google Ads API gives Test (test accounts only). Explorer is applied for on the Cloud Console's Google Ads API Overview page, reviewed automatically, 2,880 operations a day on real accounts, but it blocks the Planning services, Keyword Planner included (KeywordPlanIdeaService). Basic (15,000 a day, Keyword Planner allowed) needs brand verification of the project first.
+- **Brand verification requires** the OAuth app's user type External and publishing status In production. Google says this overrides its other guidance that Internal apps don't need it. Houston's sign-in is Internal today, so Basic means changing Houston's existing Google sign-in. Decision for Stefan.
+- **Known issue (Google):** Explorer or Basic can be rejected when the project is on the Cloud Free Trial or its billing is suspended.
+- **The brief's setup guide 2 is out of date** (manager account, API Center, developer token, google_ads.json with developer_token and login_customer_id). To be rewritten once the new route is confirmed.
+- **Asked of Stefan, 4 Nov:** enable the API, apply for Explorer, check that nicoleta@biomania.ro is a user of the shop's Ads account and note its 10-digit ID; decide on External for Basic.
+
+### 2026-11-04 01:14 — Google Ads API: Explorer access approved
+- Stefan enabled the Google Ads API in project houston and applied for Explorer. Google's email: approved and activated for Explorer Access.
+- Houston can now read the shop's Ads account reports through the API (no code yet). Keyword Planner still needs Basic.
+
+### 2026-11-04 01:29 — Google Ads API: Basic access approved
+- Houston's sign-in (project houston, number 541132519519) switched to user type External, publishing status In production; branding filled in and verified (Stefan, 4 Nov).
+- Google's email, 4 Nov: project 541132519519 approved and activated for **Basic Access** with the Google Ads API. Keyword Planner (KeywordPlanIdeaService) is now allowed.
+- Still to do: confirm the existing Google sign-in survived the switch (Update on the Search Console page); the shop's 10-digit Ads account ID and nicoleta@biomania.ro's access level on it; Houston code for the Ads API (adwords permission, then Sign in again).
+
+### 2026-11-04 01:32 — Google Ads API: account ID and access confirmed
+- Shop's Google Ads account: ID 114-612-4780 (1146124780 for the API, digits only). nicoleta@biomania.ro is a user with Administrator access (Stefan, 4 Nov).
+- Brief updated: setup guide 2 rewritten for the Cloud-project route; the Google Ads API checklist item ticked.
+- Not yet confirmed: that the existing Google sign-in still works after the switch to External.
+
+### 2026-11-04 01:34 — Sign-in works after the switch to External; Phase D plan
+- Stefan pressed Update on the Search Console page after the sign-in switched to External: it works. The existing Google sign-in survived the switch.
+- Decision (Stefan): Phase D follows the logged order (entry of 4 Nov 00:55). Plan described to Stefan before any build.
+
+### 2026-11-04 01:43 — Generative AI export received; Trends API still alpha
+- File: biomania_ro-Performance-on-Search-Generative-AI-Features-2026-11-04.zip (Stefan, 4 Nov). Five CSVs with Romanian names: Diagramă (impressions per day), Pagini (601 pages), Țări, Dispozitive, Filtre.
+- Filter: Web search, \"ultimele 6 luni\", but the days run 9 Sep – 1 Nov 2026 only (54 days). Nothing before 9 Sep.
+- Totals: 7,850 impressions; Mobile 6,079 (77%), Desktop 1,711, Tablet 60; Romania 6,624.
+- Top pages: blog cafea-din-orz 972, blog fulgi-de-ovaz 517, homepage 394, blog cicoarea-si-orzul 306, blog seminte-de-canepa 306. First product page: orez basmati integral Baule Volante 147.
+- The Generative AI import is to be built against this file.
+- Google Trends API (developers.google.com/search/apis/trends, read 4 Nov): still an alpha that takes tester applications. Google Ads Basic access doesn't include it.
+
+### 2026-11-04 01:57 — Phase D decisions: Ads parked, Check Google on both devices, Trends alpha at the end
+- **Google Ads reports (cost, search terms) are parked:** Ads infrastructure and optimisation is a separate project (Stefan). The Ads API in Houston is used for Keyword Planner only.
+- **Check Google runs both phone and desktop on every check,** so the two can be compared (Stefan). The free credit runs out about twice as fast; Stefan handles the DataForSEO budget himself. This replaces the brief's \"free credit only\" rule.
+- **Trends API alpha application:** at the end of Phase D, with Stefan answering Google's questions.
+- **Next:** code for Check Google.
+
+### 2026-11-04 02:10 — Phase D item 1: Check Google built (houston-check-google.zip)
+- **Built, not yet installed:** houston-check-google.zip = serp_check.py (new: DataForSEO calls, storage, reading), views_compare.py (new: the Comparisons tab), apply_compare_patch.py (views_analysis.py and mcp_server.py; all-or-nothing, .bak kept, safe twice).
+- **Product page:** new tab Comparisons, after Seasons (the brief's order). It holds Check Google now; Shopping prices and other shops' pages come into it later.
+- **Check Google:**
+  - The searches start as the product's main searches (product_blocks.main_searches, 14 Sep to the latest day, the same as The chain) in an editable box, up to 5.
+  - Every search is checked on a phone (Android) and a computer (Windows): Google, Romania (2642), Romanian, page 1, AI Overviews loaded even when late. Pixel positions are an optional tick box.
+  - The cost range is shown before pressing; the balance is read after each check (free call) and with a Read balance button.
+  - It shows a summary per search (our result, what's above us, AI Overview and whether it cites us), then page 1 for phone and computer side by side, and earlier checks.
+- **New tables:** serp_checks (one row per search and device, with the whole answer as gzip JSON) and serp_items (one row per element of page 1). Nothing is overwritten.
+- **Stops cleanly:** at a refused call (login, balance), at two failed searches in a row, or when the network is down. Each failure is stored with DataForSEO's message.
+- **Tested here** with fake answers shaped like DataForSEO's docs; real HTTP against a local stand-in server (login header, body, HTTP errors, no connection; the password never reaches the database); the tab in Streamlit 1.66.1's test runner (no credentials, cost line, edited searches, a check, a second check moving the first to Earlier checks); the patch on copies (LF and CRLF, twice, a place not found, files missing).
+- **Not tested:** a real DataForSEO answer, and the page in a real browser.
+
+### 2026-11-04 02:46 — Check Google: first real run, google.com links fixed (houston-check-google-fix.zip)
+- **First real run (Stefan, 4 Nov 02:18–02:28):** 40100 (login refused) twice, 40104 (account not verified) twice, one answer with no search in it (shown as \"no message (code None)\"), then a full run: 6 of 6 searches for 3039714 („apa de cocos”, „apă de cocos”, „apa bio”, phone and computer), $0.002 each, $0.004 for „apa bio” on the phone (AI Overview).
+- **Defect found:** 37 of the 53 plain results came as https://google.com/goto?url=… links with domain google.com, ours included, so version 1 said \"Not on page 1\" on the phone for „apa de cocos”. There we're the 9th plain result (13th thing on the page), and biomania.ro is linked inside the knowledge panel, the 2nd thing on the page.
+- **Search Console's 2.9 explained, likely not proven:** Google counts the topmost link to the site, and every link in a knowledge panel takes the panel's position (Search Console Help, \"What are impressions, position, and clicks?\"). One snapshot only.
+- **Fix delivered: houston-check-google-fix.zip** (serp_check.py and views_compare.py, replacements, no patch).
+  - The real site is read from the result's other fields (breadcrumb, related_search_url, then anywhere inside it). Which field gave it goes in serp_items.site_from.
+  - New column serp_checks.sc_position: the topmost element with a link to us, counted like Search Console (text ads and the sponsored Shopping box left out, panels beside the results last).
+  - Stored answers are read again once from their stored copy (parse_version 2), so nothing is paid twice.
+  - An answer with no search in it now says so and is kept whole.
+  - The tab adds \"also linked inside: …\" and a \"like Search Console\" column.
+- **Tested** on an answer stored by version 1 (re-read without sending anything), shapes like the real ones (breadcrumb, encoded related link, sitelinks, a result with no address at all), a fresh database, the earlier tests, and the tab in the test runner.
+- **To check after install, through the connection:** how many of the 37 google.com results got a real site, and from which field.
+
+### 2026-11-04 03:10 — Check Google fix confirmed; Merchant API next
+- houston-check-google-fix.zip installed by Stefan; the 6 stored answers were read again (parse_version 2).
+- All 37 google.com results got a real site, every one from the breadcrumb field; none left as google.com. The other 16 plain results had a real domain already.
+- Coconut water 3039714, check of 4 Nov 02:27:
+  - „apa de cocos”, phone: 9th plain result, 13th thing on the page, like Search Console 2 (the knowledge panel's link to us).
+  - „apa de cocos”, computer: no link to us on page 1.
+  - „apă de cocos” and „apa bio”, both devices: no link to us on page 1.
+- Search Console, „apa de cocos” on the coconut water page, 5 Oct – 1 Nov 2026 (gsc_queries by device): phone 1,670 impressions, 4 clicks, position 2.6; computer 179, 0, 2.5; tablet 4, 0, 4.0.
+- Decision (Stefan): no change to the coconut water page yet. Phase D continues in the logged order: Merchant API next.
+
+### 2026-11-04 03:25 — Phase D item 2: Merchant API built (houston-merchant.zip)
+- **Built, not yet installed: houston-merchant.zip.**
+  - New: merchant.py (Merchant API calls, storage, matching) and views_merchant.py (the page).
+  - Replaced: views_compare.py (the Comparisons tab gets a Shopping section).
+  - apply_merchant_patch.py changes google_auth.py (adds the permission https://www.googleapis.com/auth/content; Google offers no read-only one), app.py (Marketing > Google Merchant Center, after Analytics) and mcp_server.py (mc_ table notes). All-or-nothing, .bak kept, safe twice.
+- **Google's reference, read 4 Nov:**
+  - Registration: POST accounts/v1/accounts/{id}/developerRegistration:registerGcp with developerEmail. It needs a Merchant Center admin and a verified website; calls work about 5 minutes after. Unregistered projects get 401 UNAUTHENTICATED.
+  - Reports: POST reports/v1/accounts/{id}/reports:search, with a Merchant Center Query Language query, followed page by page.
+- **The page:** three lights in order: permission (Sign in with Google), registration (Register, with the developer email, and Check again), data (Update from Merchant Center). Then counts, our price against Google's benchmark per product (a click opens the product window), and the shops next to us per category.
+- **One Update reads:**
+  - product_view: offers, barcodes, price, Google's category, click potential.
+  - price_competitiveness_product_view: price against benchmark, Romania.
+  - competitive_visibility competitor and top merchant views, for 412 Food, Beverages & Tobacco, 413 Beverages and 422 Food Items, traffic ALL and ORGANIC, the 28 days to 2 days ago. That's 14 reports.
+  - A refusal that would repeat for every report (not registered, no permission) stops the pull; any other refusal is stored and the pull goes on.
+- **New tables:** mc_pulls, mc_products, mc_prices, mc_competitors. Every pull is kept with its time, to the millisecond.
+- **Matching offers to products:** offer ID = SKU, else offer ID = Magento product ID, else a barcode = the product's EAN (health_products, or c2c_cod_ean). Unmatched offers are listed on the page.
+- **Product page, Comparisons > Shopping:** our price in the feed, Google's benchmark, the difference, and click potential. Then the shops like us and the shops with the most visibility for the product's category: Beverages or Food Items from Google's category in the feed. Other categories aren't read.
+- **Tested here:** a stand-in Merchant API shaped like Google's reference (registration before and after, paging, a refused report, Google's limit with retries, a permission refusal, two pulls); the matching three ways and an unmatched offer; the page in the test runner through sign-in, registration, Check again and Update; the Shopping section for a drink, a food, a cosmetic (no category) and a product not in the feed; every Check Google test; the patch on copies (twice, CRLF, a place not found).
+- **Not tested:** a real Merchant API answer. Whether ALL is accepted as a traffic source isn't confirmed; if Google refuses it, those reports show as errors and the ORGANIC ones still arrive.
+- **Note:** the first attempt to add this entry timed out in the Claude Desktop app and wrote nothing (checked); this is the retry.
+
+### 2026-11-04 03:34 — Merchant API first pull; Stefan: Merchant section and Comparisons teach little
+- **Merchant API live:** first Update 4 Nov 03:27. All 14 reports answered (ALL is accepted as a traffic source). 512 offers; 211 with a price benchmark (Romania): we're cheaper on 137 and dearer on 59 (more than 0.5% either way), from −49% to +56%.
+  - Dearest against the benchmark: Colour & Care hair dyes at 89.98 lei, against 57.66–76.70 (+17% to +56%); Anthyllis baby body oil +30%; Anthyllis anti-age day cream +28%; Baule Volante apple vinegar 0036185 +9% (click potential HIGH).
+- **Competitive visibility, Food, Beverages & Tobacco, ALL:**
+  - Shops with visibility like ours: magicmills.ro, naturking.ro, capriceshop.ro, verlin.ro, bioup.ro, biovita.ro. They share a page with us 1–3% of the time.
+  - Shops with the most visibility: trendyol.com, emag.ro, sezamo.ro, freshful.ro, finestore.ro, drmax.ro.
+  - Free listings: emag.ro only beside us; relative visibility 4,000.
+- **Stefan, 4 Nov:** \"the merchant section in google is pretty useless\"; he isn't learning much from the Comparisons section either.
+- **Claude's reading:**
+  - The competitive visibility report is per category, not per product, so it can't say what to change on a product.
+  - Check Google shows page 1 as tables, without a conclusion.
+  - The price benchmark is the one product-level finding.
+  - Rework proposed, not decided.
+
+### 2026-11-04 03:43 — Merchant Center build removed (houston-remove-merchant.zip)
+- **Decision (Stefan, 4 Nov):** remove the Merchant Center build. Price doesn't matter to him, and the only shops of any relevance were under Beverages, with no information in them.
+- **Delivered: houston-remove-merchant.zip** = views_compare.py (without the Shopping section) and remove_merchant.py.
+  - remove_merchant.py takes the Merchant Center page out of app.py, the content permission out of google_auth.py and the mc_ notes out of mcp_server.py.
+  - It drops mc_pulls, mc_products, mc_prices, mc_competitors and the two Merchant settings, and deletes merchant.py and views_merchant.py.
+  - .bak copies are kept; it's all-or-nothing for the files and safe to run twice. If Houston holds the database, it says so and finishes on a second run.
+  - Tested on copies: the three files come back byte for byte as before the Merchant build (LF and CRLF); only Merchant data goes.
+- **Left as they are (harmless):** the Merchant API switched on in project houston; the project's registration with Merchant Center 163785737; the content permission on the current sign-in, which goes at the next sign-in.
+- **Kept:** Check Google, the Comparisons tab's only section now.
+- **Phase D after this, in the logged order:** Search Console result types, then the reader for other shops' pages, then the Keyword Planner pull. Trends and the Generative AI import when their files are in.
+
+### 2026-11-04 04:15 — Result types installed; coconut water: product boxes ruled out
+- **Built and installed: houston-result-types.zip** (Stefan, 4 Nov). It holds search_types.py, views_types.py and apply_types_patch.py.
+  - The Search Console Update also pulls result types into gsc_appearance_c and the gsc_appearance view, per day, page and type. Asked as the list of types per month, then pages per type through a searchAppearance filter.
+  - The product page's SEO quality tab gets a sentence on how Google showed the page; the Overview lists product pages shown in product boxes. (The connection was down when it was delivered; logged now.)
+- **Site-wide, 9 Sep – 1 Nov 2026:** PRODUCT_SNIPPETS 30,735 impressions and 509 clicks on 689 pages; MERCHANT_LISTINGS (product boxes) 97 impressions and 6 clicks on 70 pages. No other type.
+- **Coconut water 3039714** (apa-bio-de-cocos-isola-bio-500ml-fara-gluten.html):
+  - 9 Sep – 1 Nov 2026: 4,997 impressions, 11 clicks, position 2.7. Product boxes 3 impressions; product snippets 156 (3%), 3 clicks, position 14.5. So about 97% of its impressions carry no result type.
+  - The same dates in 2025: 464 impressions, 4 clicks, position 10.0; product snippets 276.
+  - Reading: product boxes are ruled out as the source of the 2.7. Search Console has no result type for knowledge-panel links, so the panel link Check Google saw (2nd on the phone page) stays the likely explanation, not proven.
+- **Stefan, 4 Nov:** result types don't belong in SEO quality.
+
+### 2026-11-04 04:22 — Result types moved to The chain; Overview list dropped
+- **Decision (Stefan, 4 Nov):** result types move from SEO quality to The chain, and the Overview list of pages shown in product boxes is dropped. Product boxes showed the whole site only 97 times between 9 Sep and 1 Nov.
+- **Delivered: houston-result-types-move.zip** = views_types.py (new) and apply_types_move_patch.py.
+  - The patch takes the shown_as call out of views_blocks.seo_quality and adds views_types.in_chain(rec, notes) under the chain's cards, for the chain's own weeks and the same weeks a year earlier.
+  - It also takes the import and boxes_list call out of views_analysis.page_overview.
+  - shown_as and boxes_list are kept as empty functions, so an older file still runs.
+- **The sentence, with the coconut water's 9 Sep – 1 Nov figures:** "under 1% of the 4,997 showings in product boxes, 3% as a result with price or rating, and at least 97% with no result type: plain results, or links inside a panel such as the knowledge panel. A year earlier: 1% in product boxes, 59% with price or rating."
+- **Tested on copies:** runs twice safely, keeps line endings, and refuses if the new views_types.py isn't in place.
+
+### 2026-11-04 04:41 — Check Google in sentences + Read a page (Phase D item 14)
+- **Stefan, 4 Nov:** build both the Check Google sentences and the page reader.
+  - The reader is "another source of truth": it reads each time it is asked and stores nothing. It covers descriptions, FAQs, instructions and titles.
+  - His question behind it: why berezka.ro outranks us for „apa de cocos”, and what to do about it. That could be off-page (backlinks, site trust), not only the product page.
+  - Interpretation is for a separate project he plans, "data analyser"; this one builds the infrastructure.
+- **Delivered: houston-comparisons-reader.zip** = views_compare.py (replaces the file; no patch) and page_reader.py (new).
+- **Check Google, per search and device, now opens with sentences:**
+  - where our page is (place on the page, plain-result rank, links inside panels);
+  - how many plain results sit above ours, and from which sites;
+  - the boxes and ads above ours;
+  - which of the results above ours show stars in Google, and whether ours does;
+  - whether there's an AI Overview, whether it cites us, and which sites it cites;
+  - the place Search Console would count.
+  The page-1 tables sit in a fold, "Page 1 in full". The old summary table is gone.
+- **Read a page:** choose up to 4 plain results from the newest check, or paste any address. Our page is read with them.
+  - Uses Python's own tools only, with no new library. User agent `Mozilla/5.0 (compatible; Houston/1.0; +https://www.biomania.ro/)`. The site's robots.txt is checked first.
+  - A refusal (403, 429, 503, a bot check) gets a plain message and a "paste the page source" box (Ctrl+U in Chrome); the pasted source is read the same way.
+  - Side by side: title and length, meta description, H1, canonical, meta robots, structured data types, rating and review count in the markup, price and availability in the markup, product images, description words, questions and answers, words outside menus and footer, breadcrumb.
+  - Also whether Ingrediente, Mod de utilizare/preparare, Păstrare, Valori nutriționale, Alergeni and Beneficii appear as a heading or only in the text.
+  - Folds per page: section by section, the description, Q&A, and the raw JSON-LD. Results are kept in the session only.
+- **Tested on copies:**
+  - Parsing of WooCommerce-style, Magento-style, microdata-only and bot-check pages.
+  - Live reading against a local server: gzip, redirect, robots.txt disallow, 403, 404, a non-page, ISO-8859-2, a malformed address, an unreachable host.
+  - The whole tab in Streamlit's test runner, with the coconut water's newest phone and computer results, including the paste route.
+- **Not done:** backlinks to other sites. Search Console only covers ours. DataForSEO sells a backlinks product; price and terms to check when that comes up.
+
+### 2026-11-04 16:33 — Instagram pull and page built
+- **Built (not installed yet):** `instagram.py`, `views_instagram.py` and `apply_instagram_patch.py`, delivered in chat.
+- **Tables:** `ig_account_daily`, `ig_account_insights`, `ig_posts`, `ig_post_daily`, `ig_pulls`. Descriptions are in `instagram.TABLE_NOTES`, which the patch hooks into `mcp_server.py`.
+- **Page:** Marketing → Instagram. It has an Update button, followers (starting from the manual count of 2,324 on 28 Oct), account views and reach per day for the last 90 days, and posts with their latest numbers.
+- **Rules:** posts up to 90 days old are read daily, older ones monthly. Account days are re-read for the last 3 days. The token is renewed weekly and written back to `secrets/instagram_token.txt`. A rate limit stops the pull cleanly and the next Update resumes.
+- **Tested against a stand-in for Instagram:** account, 90 account days, paging of posts, the fallback for posts that refuse metrics, token renewal, a second pull the same day (nothing due) and a rate-limit stop. The page renders in Streamlit's test runner. The patch was tested on stand-in copies of `app.py` and `mcp_server.py`, and twice.
+- **Not shown yet:** watch-time unit and the follow_type split (stored, check against the app first). Stories are not read.
+- **TikTok is parked:** the Accounts API needs a separate form and screen recordings. Stefan: "fuck tiktok for now".
+
+### 2026-11-04 18:35 — New Claude account: Houston connection works; old chats' code and artifacts not reachable
+- **Stefan moved to a new Claude account (4 Nov).** The Houston connection works from it: work log, catalogue copy, database and code all read on 4 Nov.
+- **The Instagram build of 16:33 was never installed and can't be recovered:** `instagram.py`, `views_instagram.py` and `apply_instagram_patch.py` were delivered in the old chat. None is in the Houston folder, and no code file mentions them. To be rebuilt. The Meta app, `secrets/instagram_token.txt` and the 28 Oct baselines are unaffected.
+- **The artifacts linked in this log can't be opened from the new account.** All four were tried and returned \"not found\":
+  - Product Analysis brief (5dXVMUaFdStxgL9ToF7ZjT)
+  - WinMENTOR validation register (FHB6pT6FQ4e379MXfQiTRv) and its brief (PMQf5PW1ufESZXjaMnNWrt)
+  - product list and data health design (2QT1RPcUTZHJnJSd4pZw49)
+  This log is now the record of what they decided.
+- **Project files:** `biomania-reference-platform-data-urls.md` is in the new project. Not there: `houston-build-plan.md`, `houston-creator-trial-spec.md`, the 25/27/30 Sep session logs, and the skills `winmentor-docimpserver` and `winmentor-terms`.
+- **Decision (Stefan, 4 Nov):** the 19 Sep benchmark, work plan and foundation audit are retired, not restored. The SEO base is rebuilt from Houston's data.
+- **Seen while reading:**
+  - The last backup was 24 Oct 13:13, before Phase A–D, the URL inspections and Check Google.
+  - The catalogue copy is from 22 Oct 21:27. The pre-flight run of 3 Nov 16:26 compared that copy's in-stock flags (`products.is_in_stock`) with the 3 Nov warehouse stock: 49 out of stock online but in the warehouse, 20 the other way. These counts can't be trusted until the catalogue is reloaded.
+
+### 2026-11-04 19:03 — SEO base rebuilt from Houston's data: benchmark 4 Nov, foundation audit, Houston state file
+- **Written to the Claude project (4 Nov):** `biomania-benchmark-2026-11-04.md` (frozen), `biomania-foundation-audit.md` (running checklist, 56 rows), `houston-state-2026-11-04.md` (digest of this log: pages, data, settled rules, open items, Instagram rebuild spec, what was lost), and `biomania-reference-platform-data-urls.md` with a dated addendum. All figures read from Houston or the live site on 4 Nov; nothing estimated.
+- **Headline measurements** (Search Console, `gsc_totals`): last 28 days 504 clicks / 50,541 impressions against 1,071 / 88,510 a year earlier (−53% / −43%); 9 Sep – 1 Nov 1,089 / 99,815 against 2,157 / 170,562 (−50% / −41%). Weekly clicks halved from the week of 6 Apr 2026 (431 → 127) and stayed there; the March 2026 core update (27 Mar) is the nearest confounder, not a proven cause. February 2026's 412,404 impressions are 247,652 homepage showings for „alimente bio” and similar between 13 and 22 Feb, 20 clicks; unusable as a trend.
+- **Per page type, 9 Sep – 1 Nov:** 483 live product pages 362 clicks / 36,702 impressions; 151 blog pages 286 / 45,517; 344 category pages 278 / 17,187; homepage 119 / 2,755. 189 of 513 products had under 10 impressions in 54 days. Named searches at position 1–3 convert at 0.62% CTR (ovaz 6,519 impressions / 1 click, apa de cocos 4,236 / 9).
+- **Live site, 4 Nov:** sitemap has 1,093 URLs, every lastmod = 2026-11-03, and lists `/about-magento-demo-store` (live, indexable, "About Magento Store"), `/online-chat-test`, `/poll`, `/newsletter` (robots-blocked); homepage meta description 316 characters ending in a stray ”; blog titles prefixed "Blog Biomania.ro - "; the blog's top post (79 clicks) and 3 more top posts carry the site-wide 372-character generic meta description; `og:site_name` = "Default Store View"; http→https and non-www→www redirect; 404 returns 404. The site answers HTTP 429 after about 17 fast requests.
+- **Catalogue copy (22 Oct):** meta title filled on 59 products against the empty rule, including „Lapte vegetal …” on 2 plant drinks (3019047, 3043368) — page titles show it (Law 307/2022); meta description empty on 314 (61%), 52 shared (28 share one text about teff); 0 of the 113 September descriptions end with the ending `rules.py` expects („Livrare gratuită peste 250 lei.”), so SEO quality flags all of them — rule or copy to be decided; `fara_gluten` set on 0 (log said 3), `termen_expirare` on 0; 331 names have the weight glued or not last.
+- **Kuzu after the 30 Oct key change:** `/amidon-kuzu-bio-70g.html` serves the Fior di Loto 80 g (0702002), `/amidon-kuzu-bio-80g.html` the La Finestra 70 g (0708604), and `-2245.html` canonicals to the 80g address. Weights crossed. For the attribute checker.
+- **Project instruction facts now wrong** (listed in the state file §8): 516/514 products → 513; 22 categories per product → 9.3; expiry attribute 2 → 0; feed "22 products from 2020" → 512 offers (Merchant pull, 4 Nov); average order 135 lei → 168 lei with VAT in 2026.
+- **Houston housekeeping flagged:** backup last 24 Oct; catalogue copy 22 Oct (stock-flag checks compare it with 3 Nov stock); website orders last pulled 23 Oct.
+
+### 2026-11-04 19:10 — Build plan recovered into notes/
+- `notes/houston-build-plan.md` saved (4 Nov 19:10, fingerprint 35b942f999), from Stefan's copy of the 22 Oct plan, with a status header per step added on top; the body is unchanged and partly out of date (supplier rule changed 28 Oct; step 5 became Product Analysis; step 7 Instagram code lost). The work log wins where they differ. Also in the Claude project.
+- Every new chat can read it with `read_code_file notes/houston-build-plan.md`. Next chats planned by Stefan: Instagram page, the new Orders page (step 4), others.
+
+### 2026-11-04 19:13 — Build plan published as a shared doc
+- The build plan is now a Claude doc, "Houston build plan": https://claude.ai/artifact/NMB9LJF66gZCipgxr67k8q (4 Nov). It has a status table with a dropdown per step, the menu, the rules (supplier rule as of 28 Oct), each step in detail, the operator questions as a checklist, and where things are.
+- The doc is the living version that people edit and comment on. `notes/houston-build-plan.md` is the 22 Oct text with a status header. The work log wins over both.
+
+### 2026-11-04 19:32 — Social section (step 7): plan written, Instagram rebuild next
+- **Plan:** Claude doc "Houston: Social section plan", https://claude.ai/artifact/Hy7JmE9eXztpf9Pc4PXP3P (4 Nov). Covers baseline, data sources and their limits, how the creator is judged (scorecard + renewal-rule template), pages, video ideas board, new tables, build order, decisions. Not yet agreed by Stefan.
+- **Context (Stefan, 4 Nov):** the creator starts filming at the office on 5 Nov (company presentation videos). The Social pages track her, Bio Mania's accounts, and feed her video ideas (trending products and searches, using the Keyword Planner pull planned in Phase D).
+- **Measured, 4 Nov:** Organic Social (ga4_landing, all countries) Jul 2025 – Oct 2026: median 13.5 engaged visits a month (range 5–63), 6 GA4 purchases in 16 months. Clicks on searches containing "biomania" (gsc_searches): 31 in Oct 2026; 4–29 a month Jul 2025 – Jun 2026. 28 Oct: 17 Organic Social sessions, 7 engaged (bio-link tagging and test day). Houston has no ig_ tables (4 Nov build lost).
+- **Instagram API limits (Meta docs, read 4 Nov):** story metrics only for 24 hours; data up to 48 hours late; kept 2 years; no insights for media inside an album; follows and profile_visits not for Reels; profile_links_taps = contact buttons, not the bio link; no hashtag search with Instagram Login; demographics need 100+ followers, top 45 only; long-lived token 60 days, so the 28 Oct token must be renewed before 27 Dec 2026.
+- **Proposed build order:** 0 baseline and decisions before her first post; 1 Instagram pull and page (4 Nov spec + stories + content log); 2 Social overview with ga4_social; 3 Video ideas board and Romanian brief; 4 TikTok Studio upload; 5 Creator videos in the product window.
+- **Open, for Stefan:** follower counts before her first post; which posts count as hers; renewal-rule numbers; social code yes/no; UTM scheme for her links (utm_campaign=creator, utm_content=video); scheduled pull for stories or not; menu placement; how the brief reaches her.
+
+### 2026-11-04 20:16 — Social, Phase 1: Instagram page built (houston-instagram.zip), not yet installed
+- **Built:** houston-instagram.zip = instagram.py (pull, storage, content log), views_instagram.py (Marketing > Instagram), apply_instagram_patch.py (app.py: page after Google Ads + Instagram-coloured menu label; notes.py: chart-note kind Social; mcp_server.py: table notes). All-or-nothing, .bak kept, safe twice. Rebuilds the lost 4 Nov 16:33 build to its spec, plus stories, the content log and hand-written follower counts.
+- **Tables:** ig_posts, ig_post_daily (one reading per post and Romanian day), ig_account_daily (long: day, metric, value), ig_account_breakdown (follow_type split as Meta labels it), ig_account_insights (audience weekly), ig_pulls, ig_pull_errors, social_counts (followers per day and platform; 28 Oct baselines seeded: Instagram 2,324, TikTok 8), social_content (hers, SKUs shown, idea id, note).
+- **One Update:** token renewed when a week old, written back atomically (temp file, then swap); profile; live stories; account days (90 the first time, then missing + last 3, Meta's 48-hour delay); follower_count; the list of posts (all the first time, then back 100 days); post numbers (≤ 90 days daily, older monthly, none older than 2 years); audience weekly. Stops cleanly on rate limit (codes 4, 17, 32, 613, 80001, 80002, HTTP 429), refused token (190), Meta usage ≥ 90% or 1,000 calls; the next Update continues. Metrics Meta says don't apply (code 100) are skipped for a month. API v26.0, graph.instagram.com. Also runs without the app: `.\.venv\Scripts\python.exe instagram.py` (for a scheduled task, if stories matter).
+- **Content log rule (Stefan, 4 Nov):** she posts videos, Stefan posts images and other promotional posts, so a video from settings.creator_start on is pre-ticked as hers, everything else ours; any post can be changed in its window.
+- **Not shown until checked against the Instagram app:** average watch time unit (shown raw in the post window only) and the follow_type split (folded away).
+- **Tested** against a stand-in shaped like Meta's references: 42 of 42 pull checks (first Update 310 calls; same-day second Update 22 calls; rate-limit stop and resume; refused and missing token; field fallback; call budget; token never in the database). Page in Streamlit 1.66.1's test runner: 16 of 17; the 17th (save inside the window) is the runner not rerunning the dialog on its own, passed in a separate test that does. Rendered in a real Streamlit server and looked at (Account, Posts, Data and pulls). Patch on byte-identical copies of app.py (LF, fingerprint 18d6781c7f) and notes.py (CRLF, 2ec26da9a9): once, twice, CRLF kept, refusal when a place is missing.
+- **Two defects found and fixed in testing:** two Updates in the same second collided on ig_pulls.pulled_at (now milliseconds); the call budget ignored a changed limit.
+- **Not tested:** a real Meta answer. Unconfirmed until the first real Update: /me/stories and /me/insights with Instagram Login, how far back account days go, follow_type labels.
+- **Plan doc corrected:** the non-follower share is per account and day, not per post (Meta's media insights have no follow_type split).
+
+### 2026-11-06 13:39 — Ordering (step 4) resumed: data checked, plan proposed (not agreed)
+- **Read:** the build plan (notes file and the shared doc), this log, the code (orders.py, views_orders.py, winmentor.py, health.py, channel_units.py). Data fresh: catalogue loaded 6 Nov 13:14 (512 live products), WinMENTOR run 6 Nov 08:39, pre-flight 13:15.
+- **The producer map is not in Houston yet** (no table or code); the 28 Oct entry holds its content.
+- **Who delivered since Jan 2025** (BIO2025 receptions, per WinMENTOR code; Probios and BiotoBio read as Healtion):
+  - BV&FdL 147 Healtion, 16 none; La Finestra 91 Healtion, 26 none, 1 A.S.T.R.A (Iris passata with basil); Pierpaoli 76, 11 none; A.S.T.R.A 28, 2 none; CLECA 21, 7 none; Frenchtop 15 Sysmed, 3 none; Taste of Nature 7, FZ Organic 1, Fior di Lotto 1, Gino Girolomoni 1 all Healtion.
+  - ABAFOODS (Isola Bio): 26 Abafoods only, 10 both Abafoods and Healtion, 4 Healtion only.
+  - Ecotoys 10 and Wood Way 2: no delivery.
+  - 6 website products (2 La Finestra, 2 ABAFOODS, 2 A.S.T.R.A) have no WinMENTOR match.
+- **Sales count:** the old Orders page counts GetVanzariExt lines at any price. The Sales pages' count (sales_units) leaves out samples and donations: 5,652 units in Jan–Oct 2026. One price-0 line sits inside a real sale (BEBETEI, 110 units).
+- **Stefan, 6 Nov:** some products can be ordered from two firms. The suggestion uses his mother's base: this year's sales divided by the number of months. Plus hints from past sales of the current month (Claude's reading: the same months in earlier years; to confirm).
+- **Measured for it** (506 WinMENTOR codes behind the live products, Jan–Oct 2026, all channels):
+  - Year average (÷10) and last-3-months average differ by more than 30% on 174 of the 425 products sold this year.
+  - Stock below 3 × average: 222 products with the year average, 182 with the 3-month one (18,735 against 17,358 units, before carton rounding).
+  - Of 323 products with at least 36 units in Feb 2025 – Jan 2026, 94 sold at least 1.3× their usual month in Nov 2025 – Jan 2026, and 38 at most 0.7×.
+- **Plan proposed, not agreed:** 1 supplier map in Houston (producer → firm, per-product exceptions with up to two firms); 2 one firm's order list with the year-average suggestion; 3 season hint from the same months in earlier years; 4 fill the firm's form (the old page's reader); 5 remember what was ordered (optional); 6 tests and log.
+- **Asked of Stefan:** whether a two-firm product shows on both firms' lists.
+
+### 2026-11-06 14:38 — Ordering (step 4), part 1 built: Suppliers, Order list, editable Excel (houston-order-list.zip); season rule tightened
+- **Agreed by Stefan, 6 Nov:** the plan of 13:39. A product ordered from two firms is on both firms' lists, marked "also from". The order list must be editable by his mother before any supplier form is filled: in Houston, or as an Excel file with SKU, EAN, product name, current stock, the sales columns and the suggestions.
+- **Built, not yet installed:** houston-order-list.zip.
+  - New files: order_firms.py (supplier map), order_list.py (lists, figures, saved values, Excel), views_order_list.py (the pages).
+  - apply_order_list_patch.py changes app.py, health.py and mcp_server.py. All-or-nothing, .bak kept, safe twice.
+  - Fingerprints: order_firms.py 28ba232b86, order_list.py e517f8b48f, views_order_list.py 82f446a492, apply_order_list_patch.py 2d5ea33a70.
+- **Menu (app.py):** Stock and orders = Order list, Suppliers, Orders (old), WinMENTOR. The old page stays until form filling moves to the Order list (part 2).
+- **Suppliers page.** New tables order_firms, order_producer_firms, order_product_firms.
+  - The first use fills in the map of 28 Oct. Firms: Healtion (HEALTION, PROBIOS and BiotoBio supplier names), Pierpaoli, Abafoods, A.S.T.R.A, CLECA, Sysmed. Producers map to these by label; Ecotoys and Wood Way stay without a firm.
+  - Products can be set by hand to one or two firms.
+  - "Delivered by another firm" lists live products whose receptions in the live database (since Jan 2025) came from other firms than the map says, and proposes the firms that delivered them. Stefan applies them, or not.
+- **Data health (health.py):** the check "Website producer isn't who delivers" becomes "Ordered from one firm, delivered by another". It compares the map with the last delivery; if the map can't be read, it falls back to the old first-word comparison.
+- **Order list page:** pick a firm; one row per WinMENTOR product. A website pack is ordered as its single; a website product with no WinMENTOR code is listed with no figures.
+  - Columns: Stock, Avg / month, Last 3 months, Suggested, Suggested (season), Order, Note, then sales and season details.
+  - "Edit in the table" switch: off, a click opens the product window; on, Order and Note can be edited, and each change is saved at once.
+  - New tables order_lists, order_list_lines, order_list_events. A person's Order or Note is kept per firm until "Start the list again"; products nobody set follow the suggestion.
+- **Excel:** "Download the order list" gives SKU, EAN, product, also from, stock, Jan–Oct 2026 month by month, the current month so far, totals and averages, the same three months one and two years earlier, both season figures, the suggestions, Order (yellow) and Note, and Houston info.
+  - A second sheet explains each column. The file prints landscape with SKU to Product and the header on every page.
+  - Upload reads back only Order and Note, by SKU (exact, then ignoring leading zeros, then by EAN), and shows the changes before saving.
+  - Blank Order = 0. A product taken out of the file = 0. An SKU not on the list is skipped. Text or a negative number is reported and left as it was.
+  - Saving keeps every value in the file as a person's value.
+- **Rules in the code:**
+  - Sales = priced GetVanzariLuna lines of sale documents, every channel, returns subtracted. Samples, donations and free units are left out.
+  - Measured 6 Nov: live product codes have no negative-price lines, and returns are negative quantities at a positive price. There are 4 free-unit lines since Nov 2024 (113 units), which the Sales pages do count.
+  - Average = this year's full months ÷ their number (Jan–Oct ÷ 10). A product first sold in that time is averaged from its first month. Suggested = 3 × average − stock.
+- **Season rule changed after measuring (Claude, 6 Nov; to confirm with Stefan).** The agreed rule (last year's Nov–Jan against the 12 months ending Jan 2026, at least 36 units) flags 94 products.
+  - Products new in late 2025 hit the maximum the formula gives, ×4.0. Example: 3038514 would get 514 units instead of 129.
+  - Products out of stock for most of 2025 look seasonal. Example: 0008914, ×3.5.
+  - Only 16 of the 94 were also high the year before.
+  - Built instead: each year against the 12 months centred on it, with at least 36 units and sales in 10 of the 12 months. The flag needs both years ≥1.3× (or both ≤0.7×), and the milder figure is used. That flags 6 products: 08023030, 08050018 and 08076016 (CLECA), and A76PA001690IR (Iris) busier in Nov–Jan; 3019039 and 0034488 quieter.
+- **Tested:**
+  - On stand-in data shaped like the real tables: seeding, deliveries, sales filters, every figure against separately computed values, two-firm products, edits, the Excel round trip, both pages in Streamlit 1.66.1's test runner, and a real Streamlit server (screenshots).
+  - The patch ran on byte-identical copies of app.py (LF) and health.py (CRLF), plus a stand-in for mcp_server.py's lines 75–91.
+  - **Real data:** 9 products computed in SQL on Houston and by the code from the same monthly sales gave identical results.
+- **Expected after install,** before anything is set by hand (SQL, 6 Nov; Order = suggestion):
+
+  | Firm | Products | No WinMENTOR code | To order | Units | Season flags |
+  |---|---|---|---|---|---|
+  | Healtion | 293 | 2 | 167 | 14,464 | 1 |
+  | Pierpaoli | 87 | 0 | 19 | 883 | 0 |
+  | Abafoods | 42 | 2 | 20 | 2,878 | 1 |
+  | A.S.T.R.A | 32 | 2 | 3 | 122 | 1 |
+  | CLECA | 28 | 0 | 7 | 652 | 3 |
+  | Sysmed | 18 | 0 | 10 | 30 | 0 |
+
+  12 products have no firm (Ecotoys 10, Wood Way 2).
+- **Seen:** the year average lags behind fast-growing products. 3038514 averages 42.8 a month this year against 84.7 in Aug–Oct. The Last 3 months column shows it.
+- **Next, part 2:** fill the firm's own form from the saved list (the old page's reader, by EAN, in cartons); then, optionally, "on order" so a two-firm product isn't ordered twice.
+
+### 2026-11-06 15:12 — Ordering (step 4), part 1 redone after Stefan's review: Suppliers page simplified, season rule replaced (houston-order-list-2.zip)
+- **Installed by Stefan at 14:41:** houston-order-list.zip. app.py, health.py and the new files matched the tested versions (fingerprints e7ad28aff5, 56c3d735b0).
+  - At 14:45 he pressed "Set the ticked products" without knowing what it did. That set 15 products to the firms that delivered them since Jan 2025: 10 Isola Bio products to Abafoods + Healtion, 0018470, 0040380, 0041414 and 3038510 to Healtion, and A76PP00269OIR (Iris passata) to A.S.T.R.A. Kept: they now show, editable, in the new Supplier column.
+- **Stefan, 6 Nov, corrections:**
+  - **Season.** He never asked for a season ratio. His rule: compare the next 3 months of 2025 with the prediction from this year's average. The ratio, the "agreed" label and the tightened two-year rule were Claude's, and are removed.
+  - **Words.** Brand ← producer ← supplier. The producer is the official one on the website and in Magento; the supplier is the firm that delivers the product and that we order from. "Firm" is gone from the pages.
+  - **Suppliers page.** One table (SKU, EAN, name, producer, supplier) with an editable supplier column: one or more suppliers from the delivery firms found. Keep the producers table, called supplier, and use it as a bulk edit. Remove the delivered-by-another-firm box, products set by hand, the firms table and products with no firm.
+  - **Delete the old Orders page.** Fewer options everywhere.
+- **Built, not yet installed:** houston-order-list-2.zip, with new versions of order_firms.py (97fe7d4f1c), order_list.py (3f2d2341a2) and views_order_list.py (d0eca98733), plus apply_order_list_2_patch.py (ed5b049c8d).
+  - The patch changes app.py and health.py; all-or-nothing, .bak kept, safe twice. It refuses until the new files are copied, and refuses if the first version isn't installed.
+  - app.py: the old Orders page leaves the menu. Its form reader (orders.py, views_orders.page_orders) stays in the code for filling suppliers' forms.
+  - health.py: the check is renamed "Supplier isn't who delivered last".
+- **Suppliers page:** two tables.
+  - **Products** (SKU, EAN, Name, Producer, Supplier): the Supplier cell takes one or more names or a typed new name, and saves as you go. A product set to its producer's suppliers follows the producer again.
+  - **Supplier by producer (bulk edit)** (Producer, Products, Suppliers now with counts, Set to): Set to, then Apply, gives every product of that producer exactly those suppliers. It also becomes the producer's default for new products, and clears the producer's per-product settings.
+  - **Suppliers to choose from:** every firm in WinMENTOR receptions, any database, that delivered a product now live, with Probios and BiotoBio counted as Healtion. Measured 6 Nov: Healtion, Pierpaoli, Abafoods, A.S.T.R.A, CLECA, Sysmed, LA FINESTRA SUL CIELO S.P.A (2019–2020) and ECOTOYS SRL (2011, the 10 Ecotoys products). Wood Way has no delivery and can be typed in.
+  - **Database:** order_producer_firms now takes several suppliers per producer. The 6 Nov table is converted on first use, keeping its rows.
+- **Order list page:** a Supplier picker, one caption with the formula, 3 metrics, the table with "Edit in the table", the Excel download and upload, and "Start the list again".
+  - Removed: the "Order starts from" choice, season flags, the season columns, two years ago, last 3 months, history.
+  - Columns: SKU, Product, Stock, Avg / month, Predicted Nov–Jan (= 3 × Avg / month), Last year Nov–Jan (sold Nov 2025–Jan 2026), vs predicted (%), Suggested (= Predicted − stock), Order, Note, Also from, sold Jan–Oct, Order set by, Houston info.
+  - Excel columns: SKU, EAN, Product, Also from, Stock now, Jan–Oct 2026 by month, Sold Jan–Oct 2026, Avg / month, Predicted Nov 2026–Jan 2027, Sold Nov 2025–Jan 2026, Last year vs predicted, Suggested, Order (units), Note, Houston info. A second sheet explains the columns.
+- **Tested:**
+  - Stand-in database in the 6 Nov state: 6 producers, 4 product rows, an open list. The tables were converted with nothing lost. Delivery suppliers were added from older databases, with Probios's older spelling kept as Healtion. A typed name was added once, in any case. Bulk edit hit every product of the producer.
+  - Figures were checked against separately computed values. The Excel round trip passed.
+  - Both pages ran in Streamlit 1.66.1's test runner and in a real server (screenshots).
+  - The patch ran on byte-identical copies of the installed app.py and health.py.
+- **Expected after install,** with the 15 settings (SQL on Houston, 6 Nov):
+
+  | Supplier | Products | To order | Units | Predicted Nov–Jan | Sold Nov 2025–Jan 2026 |
+  |---|---|---|---|---|---|
+  | Healtion | 306 | 180 | 15,890 | 34,646 | 32,088 |
+  | Pierpaoli | 87 | 19 | 883 | 2,867 | 2,344 |
+  | Abafoods | 38 | 16 | 2,733 | 25,240 | 25,870 |
+  | A.S.T.R.A | 33 | 3 | 122 | 5,162 | 5,099 |
+  | CLECA | 28 | 7 | 652 | 2,631 | 3,698 |
+  | Sysmed | 18 | 10 | 30 | 31 | 57 |
+
+### 2026-11-06 15:44 — Order list and Suppliers, third version (zip ready, not installed yet)
+- Stefan, 6 Nov: no "Edit in the table" switch; only Order and Note editable, like Catalogue > Products; the same column order in Houston and in the Excel file; compared columns side by side; Also from last; Suppliers above Order list; Catalogue-style search bars on Suppliers.
+- Order list table: always a table to edit. Order and Note editable (the small icon in their column name); every figure is locked. An Open tick opens the product window, as in Catalogue. "Order set by" column removed.
+- One column order, from order_list.columns(): SKU, EAN, Product, [months, in the file only], Sold Jan–Oct, Avg / month, Predicted Nov–Jan, Last year Nov–Jan, Last year vs predicted, Stock now, Suggested, Order, Note, Houston info, Also from.
+- In Houston, SKU, EAN and Product stay in view when the table scrolls sideways; the file freezes the same three columns. At 1500 px wide, Order needs a sideways scroll; at 1920 px it is in view.
+- Excel printing: page breaks so the months, the figures up to Order, and Note to Also from each print on their own page, at 80% scale. Predicted and last year now print side by side.
+- Suppliers page: "Search name, SKU or EAN", Producer (Any + each producer) and Supplier (Any + each supplier in use + No supplier). The table key changes with the rows shown, so an edit can't land on another row. Shows "N products of M". The table height follows the rows. Wording: "company", not "firm".
+- Menu: apply_order_list_3_patch.py swaps two lines in app.py (Suppliers before Order list). It needs the second version installed (checked: app.py f7171f8ca2) and changes nothing else.
+- Tests on a stand-in database: figures, file columns and page breaks; both pages (filters, editing in a filtered table, Open tick, upload, start again); the install script on exact copies of the installed app.py (LF and CRLF, second run, refusals). Screenshots and a printed file checked.
+- Fingerprints: order_list.py 8453b80ade, views_order_list.py 34cd122c9e, apply_order_list_3_patch.py 225bfb7a8b. order_firms.py unchanged (97fe7d4f1c).
+
+### 2026-11-13 21:09 — WinMENTOR "couldn't read" warning checked (real, harmless); "Copy in use" column built
+- **Checked 13 Nov:** the 08:48 pull read all 26 lists. The 15:55 pull couldn't read snapshot-customers, 2026_10/2026_11 sales_ext and goods_in ("Directory is locked: D:\WINMENT\PRIVATE\", WinMENTOR open). Houston keeps the 08:48 copies of those five.
+- Pattern since 19 Oct: morning pulls complete; every scheduled afternoon pull (15:00/15:55/16:00) locked; evening pulls mostly complete. The page warning only looks at the newest delivery, so it shows up nearly every afternoon. Stefan: false alarm, no schedule change wanted.
+- **Built, not yet installed:** apply_copy_column_patch.py (winmentor.py: new copy_label(), coverage() adds "copy"; views_orders.py: "Copy in use" column after "Last period", caption line). All-or-nothing, .bak kept, safe twice. Restart Houston after.
+
+### 2026-11-13 21:11 — Correction: copy shown inside "Last period", no extra column
+- Stefan rejected the separate "Copy in use" column: Last period itself must show the copy in use.
+- **Built, not yet installed:** apply_copy_column_patch.py (replaces the earlier version, same name). coverage() now returns last as "2026_11 (copy 13 Nov 2026 08:48)", or "copy 13 Nov 2026 08:48" for lists with no period; no "copy" key, no extra column. The caption says Last period shows which delivery the copy came from. It applies to the original files or to files the first version already changed (it removes that column). All-or-nothing, .bak kept, safe twice.
+
+### 2026-11-13 23:10 — Rich results: 13 Nov URL Inspection read; Product markup price is without VAT
+- **URL Inspection, 13 Nov run** (`url_inspections`, 512 pages read today, 3 still from 3 Nov): 513 indexed product pages, 2 discovered but not indexed (azuki 400 g, kuzu 80 g). No errors. Every indexed page has the same five warnings:
+  - Product snippets: aggregateRating, review.
+  - Merchant listings: hasMerchantReturnPolicy, shippingDetails, validFrom. validFrom is new since 3 Nov.
+- **Found: the Product JSON-LD prints the price without VAT.** 3039714 coconut water: markup 24.05, page 26.70 (11%). 0001775 biscuits: markup 30.89, page 37.38 (21%). Magento stores the net price and the template prints it as is. Not seen harming anything yet: Shopping shows 26.70 and the 4 Nov Check Google organic result showed 26,70. Fix belongs to Blugento (template).
+- **validFrom:** the Offer carries priceValidUntil = today + 1 year (2027-11-13), with no sale. Likely read by Google as a sale end since its 7 Jul 2026 „Sale duration” docs. Proposed: drop priceValidUntil from the template. Not verified.
+- **Markup has no gtin; mpn = our SKU.** EAN is in c2c_cod_ean.
+- **Shipping and returns:** Google ranks Merchant Center or Search Console settings above product markup, so these two need no template work. The Shopping panel for „apa de cocos bio” shows our offer with „Livrare la 10 RON” and no return line; Farmacia Tei, BebeTei, eMAG and GlutenFreeShop show „Se poate returna în 14 zile”.
+- Foundation audit updated (C1, C2, C3, C4, C11, C12, D10).
+
+### 2026-11-13 23:35 — Rich results: GTIN in the feed confirmed; validFrom cause verified; Blugento request drafted
+- **Merchant Center, read by Stefan for 3039714:** GTIN 8023678732228, Needs attention 0. The feed carries the EAN, which is how Shopping groups our offer with the other shops. No price-mismatch issue despite the markup's price without VAT.
+- **Rich Results Test, code mode,** with 3039714's markup at price 26.70 plus gtin13:
+  - With priceValidUntil, the Merchant listing warnings are shippingDetails, hasMerchantReturnPolicy and validFrom.
+  - Without it, only shippingDetails and hasMerchantReturnPolicy. Product snippets show only review and aggregateRating.
+  - So priceValidUntil causes the validFrom warning, and dropping it adds nothing new.
+- **EAN data** (catalogue copy of 6 Nov, live products):
+  - Lengths: 479 have 13 digits, 4 have 12, 2 have 11 and 27 are empty.
+  - Cut short: 0828131 and 0827771. WinMENTOR has 0059527752015 and 0059527752084.
+  - Shared by two different products:
+    - Hummus 0828735/0828736. WinMENTOR gives ginger 8017977041778.
+    - Soaps 0037573/0703621. WinMENTOR has argan 8016323001893 and sulf 8016323022805.
+    - Iris sauce A76PP0023401IR shares 8015197030022 with the passata.
+  - The To Go packs (SKU/3) carry the single unit's EAN.
+- **Merchant API:** not callable from Claude. The Merchant build was removed from Houston on 4 Nov, and Claude's workspace has no Google credentials or network route.
+- **Blugento message drafted (not sent):** price with VAT, drop priceValidUntil, add gtin13/gtin12 from c2c_cod_ean, drop mpn, omit null rating/review.
+- **Prediction:**
+  - Markup price equals the shown price on every product page.
+  - validFrom disappears from URL Inspection on each page once Google re-reads it.
+  - The other four warnings stay.
+
+### 2026-11-13 23:53 — Returns step: blocked on the food-returns decision; delivery terms disagree
+- **Terms page §6, read 13 Nov:**
+  - Food: no returns at all („din motive de siguranta alimentara si igiena BIO MANIA SRL nu accepta returnarea produselor alimentare”).
+  - Non-food: 14 days from receipt, notified in writing to office@biomania.ro. Goods unused and in original packaging, sent back by courier at the customer's cost. Refund within 14 days.
+- **Catalogue split, by category:** about 125 of 512 live products are non-food (cosmetics, cleaning, toys, tableware, clothing); about 387 are food.
+- **Merchant Center return policy not set yet.** A single 14-day policy would contradict our own terms on food.
+- **Decision for Stefan:**
+  - (a) Match the current terms: non-food 14 days by mail, customer pays; food as an exception (no returns, or defective only) through `return_policy_label` set by a feed rule.
+  - (b) First change the terms to accept unopened food within 14 days, then use one policy.
+- **Legal question, not settled:** §6 cites Directive 97/7/CE and Law 51/2003. OUG 34/2014 art. 16 exempts goods that deteriorate or expire quickly, and sealed hygiene goods once unsealed. Whether a blanket food refusal holds for sealed shelf-stable food is for a lawyer.
+- **Delivery terms disagree:**
+  - `/livrare/`: free over 250 lei, otherwise 19.90 lei.
+  - Terms §4: free over 200 lei, 15 lei in Bucharest, 19.9 lei elsewhere.
+  - Google Shopping: „Livrare la 10 RON”.
+  - To fix in the shipping step.
+- Foundation audit: C3 updated, D15 and D16 added.
+
+### 2026-11-14 00:08 — Returns and shipping: Merchant Center settings given to Stefan
+- **Returns (given 13 Nov 23:59):**
+  - Default policy for Romania: no returns, as the Terms page says for food.
+  - Exception `nealimentar`: 14 days, new condition, by mail, customer pays return shipping, no restocking fee.
+  - The label comes from the supplemental file `biomania-return-labels.tsv`: 125 non-food SKUs (cosmetics, cleaning, toys, bottles, hair dyes) taken from categories, with id = SKU. Still to confirm that Merchant Center's ID for 3039714 reads 3039714.
+- **Shipping (given 14 Nov 00:07):** Merchant Center's Romania shipping policy set to match `/livrare/`: 19.90 RON, free over 250 RON, handling 1 business day, transit 1–2 business days.
+  - Shopping showed „Livrare la 10 RON” before the change.
+  - A draft Romanian text for Terms page §4 was given so it matches `/livrare/`.
+- **Open:** the product page says „24 - 48 ore lucratoare” and `/livrare/` says 48–72 hours. Stefan to say which is true.
+- **Prediction:** within days the Shopping panel shows „Se poate returna în 14 zile” on non-food products, a no-returns line on food, and 19.90 RON delivery under 250 RON. Houston's shippingDetails and hasMerchantReturnPolicy rows may stay red, because URL Inspection reads the page code.
+
+### 2026-11-14 00:15 — Shipping: 10 RON comes from the feed
+- **Merchant Center, 3039714 (Stefan):** the feed sends `shipping` = RO, „Livrare prin curier”, 10.00 RON.
+  - A product-level shipping price overrides the account setting.
+  - The account setting itself is right: free over 250 RON, 19.90 RON flat, 2–3 days.
+- **Fix:** take the shipping value out of the Blugento feed so the account setting applies. Look first for a feed shipping field in System → Configuration; otherwise it's a Blugento ticket.
+- **Terms page §4:** replacement HTML drafted, matching `/livrare/`. Stefan is pasting it in CMS → Pages.
+
+### 2026-11-14 00:24 — Blugento request sent; 75 reviews in Magento
+- **Blugento message sent (Stefan, 14 Nov ~00:24).** It asks for: Product JSON-LD price with VAT, drop priceValidUntil, gtin13/gtin12 from c2c_cod_ean, drop mpn, omit null aggregateRating/review.
+- **Magento → Catalog → Reviews and Ratings → All Reviews:** 75 records in total. Not yet known: how many are approved, which products they're on, and whether the template already prints them.
+
+### 2026-11-14 00:37 — Blugento Rich Snippets settings read: reviews can be switched on in the admin
+- **Admin page:** System → Configuration → section `blugento_richsnippets` (read 14 Nov by console script, Default scope). Groups: Organization, Product Data, Breadcrumbs, Website, Blog.
+- **Product Data:**
+  - „Enable Review & Rating data” = **No**. This explains `"aggregateRating": null` while 75 approved reviews exist. Switching it to Yes is our own fix; the reviews message to Blugento was not sent.
+  - Show product prices = Yes. Brand attribute = c2c_length. Split configurable products = Yes.
+  - „Map Attributes” adds extra attributes to the code, but only attributes set to „Use in Layered Navigation”. Using it for the EAN would add an EAN filter on category pages, so not used.
+- **No setting** for VAT in the price, priceValidUntil or GTIN. Those stay with Blugento (message of 14 Nov).
+- **Organization fields** (name, URL, logo, social links) are empty at Default scope, yet the homepage carries an Organization block. Values may be set at another scope; not checked.
+
+### 2026-11-14 00:42 — Reviews switched on: rating now in the Product code (verified)
+- **Change, 14 Nov 00:41 (Stefan):** Blugento Rich Snippets → Product Data → „Enable Review & Rating data” set to Yes.
+- **Live check, 3039714 (00:41):** the Product JSON-LD now has aggregateRating (ratingValue 5, reviewCount 1, bestRating 5, worstRating 0) and the review (C. P., 2015-10-19, „Dupa sala”). The same review is printed twice, once per rating criterion; the page shows it once.
+- **Rich Results Test, live URL (crawled 14 Nov 00:41):** Product snippets valid with no issues (the review and aggregateRating warnings are gone); Review snippets 3 valid items; Merchant listings still has non-critical issues.
+- **Open:** ask Blugento to print each review once.
+
+### 2026-11-14 00:48 — Reviews printed twice in the Product code on every product (module bug)
+- **3039714 review checked in the admin:** one rating criterion ("Rating"), 5 stars. Manage Ratings lists 0. So the duplication is not caused by two criteria; my guess was wrong.
+- **3018983 almond drink:** the page shows 3 reviews. The JSON-LD has 6 review entries, each review twice, with reviewCount 3 (correct). The page's star breakdown also counts double: „5 stele (6)”.
+- **Conclusion:** the review data is doubled in Blugento's review query on every product, both the visible star breakdown and the JSON-LD. Cause not visible from outside; a store-view join is one possibility. Reported to Blugento with the 3018983 example.
+
+### 2026-11-15 18:57 — Social: Instagram page v2 (Plotly) and Tracked links built (houston-instagram-v2.zip), not yet installed
+- **Why:** Stefan's review of 15 Nov: fixed charts, no hover line, unclear metrics, Data and pulls tab useless, no watch-time analysis. Rule (Stefan, 15 Nov): every Houston chart gets a vertical hover line listing every value at that point and a timeframe chosen on the chart itself.
+- **Built:** houston-instagram-v2.zip = instagram.py (2d4747c1d2) and views_instagram.py (dd09210d8d), both replacing the 4 Nov files (a1b1246764, f4de7ae2ba), plus apply_instagram2_patch.py: installs Plotly ≥ 5.24 if missing, adds plotly to requirements.txt, adds Marketing > Tracked links to app.py. All-or-nothing, .bak kept, safe twice; refuses if the new files aren't copied in.
+- **Charts are Plotly:** hovermode x unified (vertical line + every value), buttons 7d/28d/3m/6m/All, drag to zoom, double-click to reset; opens on the last 90 days. Toolbar hidden. Charts that span two panels use one shared axis so the hover lists every panel.
+- **Account tab:** views and reach per day with Meta's definitions; who was reached (follow you / don't, from ig_account_breakdown reach); followers worked back daily from the last API count with Meta's follows (green) and unfollows (red) under it; who follows you (age, gender, top cities, top countries as share of all followers). Data and pulls tab removed; token explanation moved into the help of Token days left. Follower counts by hand and the Updates table removed (social_counts kept).
+- **Posts tab:** "Her first day" picker removed (settings.creator_start stays 2026-11-09 for pre-ticking); "Hers" renamed Andrada's (instagram.CREATOR); views per post as bars with each post's cover under it; Reels compared (views, average watch time s, skipped in first 3 s %, likes/comments/shares/saves per 1,000 reached) with one shared hover; views since posting per Reel; posts list and post window kept. By-type table removed.
+- **Facts used:** Meta's account insights reference: views = "number of times your content was played or displayed" (reels, posts, stories); reach = "unique accounts that have seen your content, at least once, including in ads". Media reference: no retention-curve or video-length metric; ig_reels_avg_watch_time has no stated unit: Houston's values (4,343–6,392) are milliseconds (4.3–6.4 s; total ÷ average ≈ plays). follows_and_unfollows FOLLOWER = follows, NON_FOLLOWER = unfollows: FOLLOWER matches follower_count one day later (8–13 Nov).
+- **New table ig_covers** (media_id, image JPEG 240 px tall): read once per post up to 2 years old, at most 60 per Update, via GET {media}?fields=media_type,media_url,thumbnail_url (carousels: first child). Meta's image links expire, so the image is kept.
+- **Tracked links page:** product (url_path), platform, video name → https://www.biomania.ro/<url_path>?utm_source=instagram|tiktok&utm_medium=social&utm_campaign=creator&utm_content=<video-slug>; homepage when no product.
+- **Tested:** pull against the stand-in 47 of 47 (covers fetched, kept small, capped per Update, no token in image requests); pages on a bench seeded with Houston's real Instagram figures of 15 Nov, 20 of 20 in Streamlit 1.66.1's runner (tabs, filters, post window save, links, empty database); rendered in a real browser, dark theme, hover boxes checked on views/reach, followers and Reels compared; patch on byte-identical app.py (f10b7483a3) and requirements.txt (244d9d9278), a clean Python without Plotly (installed 7.1.0), twice, CRLF, missing place, old files.
+- **Real figures (Houston, 15 Nov):** Andrada's Reels 9 Nov 2,798 views, avg watch 6.4 s, 77.7% skipped in 3 s; 12 Nov 1,590 views, 4.7 s, 82.5%. Our July Reels: 148, 249, 430 views (lifetime).
+- **Decisions (Stefan, 15 Nov):** no discount code; stories lost when not read within 24 h is accepted for now; utm_campaign=creator + utm_content=<video> scheme accepted. **Open:** how to track sales (GA4 order matching / short addresses for TikTok / checkout question); the renewal rule (asked in plain words); the end of his message on the social page's goal was cut off.
+
+### 2026-11-15 19:54 — Social: Reel retention typed in, Orders from social media (delivered, not installed)
+- Delivered houston-social.zip (15 Nov): instagram.py, views_instagram.py, social_orders.py (new), views_social_orders.py (new), apply_social_patch.py. Replaces houston-instagram-v2.zip / apply_instagram2_patch.py (not needed any more).
+- Retention: each Reel's post window has a box for its length (s) and the retention curve read off the Instagram app (second, % still watching). Stored in ig_reel_length and ig_retention. Posts tab, under Reels compared: all typed-in curves on one Plotly chart (hover line) and a table length / average watch / % of length watched. Meta's API gives neither length nor curve.
+- Orders from social media (Sales → Website, under the order-time heatmap): mg_orders (complete/closed) matched by order number to two new GA4 reports: ga4_transactions (visit that bought: channel, source, medium, campaign) and ga4_transactions_first (buyer's first visit: channel, source). Per month: website orders, seen by GA4, bought in a visit from social, first came from social and bought later, lei with VAT; plus the list of those orders. A floor: GA4 misses part of the orders and can't see people who never clicked a social link.
+- Patch: plotly install + requirements, app.py Tracked links page, google_ga.py (two reports, tables created on Update), views_sales.py (section), mcp_server.py (table notes).
+- Tests: patch on exact copies of app.py, requirements.txt, google_ga.py and on the anchor lines of views_sales.py and mcp_server.py (both line endings): applies, safe twice, refuses with nothing written on a broken anchor. GA4 stand-in: 23/23 (widths, filter, resume without duplicates, matching incl. '#' ids and two rows per order). Page tests 20/20, retention 10/10, screenshots checked.
+- Not verified: that GA4's transactionId equals Magento's increment_id. Check after the first Update: share of mg_orders found in ga4_transactions.
+- Fingerprints to confirm after install (CRLF / LF): instagram.py efa32503be / 90f5f788c4, views_instagram.py 9b61c2f589 / da87676262, social_orders.py a09bc9009e / 1f0397f249, views_social_orders.py 94d2a1d05f / 8bb7cb33e0.
+
+### 2026-11-15 20:06 — Social patch installed and checked: GA4 order numbers match Magento
+- Installed 15 Nov ~19:55. Fingerprints: instagram.py 90f5f788c4, views_instagram.py da87676262, social_orders.py 1f0397f249, views_social_orders.py 8bb7cb33e0 (all as delivered); google_ga.py 94d36156f9, requirements.txt 5c216882cd, app.py e5ae627827 (identical to the tested patched copies); views_sales.py cc5e455a81, mcp_server.py 939e497f5b.
+- First GA4 Update 19:58: ga4_transactions and ga4_transactions_first, 17 month pulls each, 2025-07-17 to 2026-11-14, 830 orders, no errors.
+- **GA4 transaction_id = mg_orders.increment_id:** all 830 GA4 order numbers exist in mg_orders. GA4 holds 752 of 974 real orders (complete/closed) in that window = 77%, per month 62-86%.
+- Orders from social, 17 Jul 2025 to 14 Nov 2026: 5 real orders bought in a visit from social (Facebook referral, Instagram 'ig / social'), 1,717 lei with VAT. First came from social and bought later another way: 0. Only 2 buyers' first visit was from social at all. Baseline before the creator.
+- Source of the first-visit column: GA4's firstUserDefaultChannelGroup / firstUserSource, per browser (GA4 cookie). An in-app browser (Instagram, TikTok) is a different browser from Chrome/Safari, so someone who clicks in the app and buys later in Chrome arrives as a new Direct user.
+- Finding, not acted on: GA4 puts 534 of the 830 orders under the channel Cross-network (Google Ads campaigns across networks, e.g. Performance Max), both for the visit that bought and the first visit. For the Ads project.
+
+### 2026-11-15 20:43 — Orders from social media removed (delivered, not installed); Social overview layout proposed
+- Decision (Stefan, 15 Nov): remove the section Orders from social media from Sales → Website. Engaged visits from social are the KPI, on the Social overview page (plan step 2).
+- Delivered houston-remove-social-orders.zip: apply_remove_social_orders_patch.py (f09ecbf360) takes the import and the call out of views_sales.py (back to the text before the social patch; expected fingerprint 8f0fea071b again) and renames views_social_orders.py to .bak. Tested on CRLF and LF copies: applies, safe twice, refuses on a broken line. ga4_transactions tables, their two GA4 reports and social_orders.py stay for now; to be replaced by ga4_social in the Social overview build.
+- Checked for the layout: Meta gives profile visits and follows per post only for photos and carousels (Reels: none in ig_post_daily); no bio-link taps for the account. Engaged visits from Organic Social: 107 on 1–14 Nov against 5–15 a month Jan–Oct 2026 (63 in July); 0 GA4 purchases from them yet. settings.creator_start = 2026-11-09. Renewal-rule numbers still open.
+
+### 2026-11-15 21:14 — GA4 order gap measured by payment type; Stape setup started; consent banner defect found
+- **GA4 against Magento, 17 Jul 2025 – 13 Nov 2026:** 752 of 974 real orders (complete/closed) in GA4 = 77%; 101,159 of 150,573 lei with VAT = 67%. Per month 62–86%.
+- **By payment type** (WinMENTOR invoice note via `sales_docs.website_order`): cash on delivery 534/631 (85%), card online 168/237 (71%), payment link 2/18, card POS 4/8, bank transfer 2/3, invoice with no note 14/25, no invoice matched 28/52.
+- **Houston's GA4 copy is complete:** 830 purchases in `ga4_totals` = 830 order numbers in `ga4_transactions`, same revenue (111,247 lei). 78 of the 830 are not complete/closed orders (cancelled, pending), so GA4 revenue includes orders that never completed.
+- **Live page, 15 Nov:** GTM-KR2TBX7 loads two GA4 IDs, G-3KVSHL5HE0 and G-WNRG1Y4GQG, plus the dead UA-179227-46 and AW-1032898621. Which ID is property 390051981 not yet confirmed.
+- **Consent (Blugento GDPR module, page code):** Statistics and Marketing pre-ticked; Consent Mode default granted for all four signals on a first visit, because the read-only „Necesare” box grants them; „accept selected” also grants all four. GTM loads as necessary before any choice. So refusals are not a cause of the order gap; GA4 runs for everyone. Legal defect, Blugento's module.
+- **Stape:** server container GTM-KZQGK4NM (\"biomania.ro server\", EU East Poland), Free plan, disabled for no requests, no custom domain (Stefan's screenshot, 15 Nov).
+- **What server-side can and can't recover:** only hits blocked in the browser, i.e. part of the 15% cash-on-delivery gap. Not card buyers who don't come back from the bank page, not orders created by staff (payment link). GA4 can't be backfilled: Measurement Protocol backdates at most 72 hours (Google docs, read 15 Nov).
+- **Traffic for plan sizing:** GA4 sessions 1–14 Nov 4,467 (Sep 58,119 and Oct 44,585 were bot-inflated). Free plan is 10,000 requests a month.
+
+### 2026-11-15 21:27 — Stape plan sizing: GA4 event count 1–15 Nov
+- **GA4 Events report, 1–15 Nov 2026 (Stefan, 15 Nov):** 27,843 events, 4,543 users, 6.13 events per user, 661.87 RON revenue. Window chosen because the last bot filter (web container GTM-KR2TBX7 v8, „Bot filter: fake phones”) was published 30 Oct.
+- About 56,000 events a month. Stape Free (10,000 requests) would cover about 5 days; Pro (500,000, $20/month) fits with room for a bot wave. Upgrade at the step that sends live traffic to the server, not before.
+- **GTM web container versions (Stefan's screenshot):** v6 13 Oct bot filter (1280x1200, 1600x1600, 800x600), v7 30 Oct add 2560x1600, v8 30 Oct fake phones; 6 tags, 6 triggers, 20 variables. The bot filters live in the web container; filtered hits never leave the browser, so the server container (GTM-KZQGK4NM) needs no copy of them.
+
+### 2026-11-15 23:01 — Coconut water 3039714: figures read for an Instagram carousel; product page claims flagged
+- Units sold (sales_units, WinMENTOR load 13 Nov 20:58): Nov 2025 – Oct 2026 3,564 = BEBETEI 1,929, B2B 1,577, Website 51, eMAG Marketplace 7. Previous 12 months (Nov 2024 – Oct 2025) 1,719. Nov 2026 to date 112. Peak months Jun–Aug 2026 (528, 458, 502).
+- Stock: warehouse 343 (Depozit central + VANZARI EN-GROS, health_products); Magento qty 13 (catalogue copy 15 Nov 03:19). A discount-code carousel will send buyers to the website.
+- Product page description (catalogue copy 15 Nov): „potasiu aproape de 2 ori mai mare decât al bananelor” contradicts the product's own nutrition table (183 mg / 100 ml; banana about 360 mg / 100 g). Also blood-pressure wording that isn't the authorised potassium claim, the diarrhoea paragraph and „rehidratantă”. Not changed; for a later copy pass.
+- Carousel copy is limited to label facts: 100% apă de cocos, nu din concentrat (description), bio DE-ÖKO-012 / Agricultură non-UE, 2.2 g zaharuri and 183 mg potasiu per 100 ml. To be confirmed against the physical label before publishing.
+
+### 2026-11-24 04:56 — Stars and correct delivery showing in Google; Blugento template changes not live yet
+- **Google result for 3039714 (Stefan's screenshot, 24 Nov):** 26,70 RON · În stoc · 5,0 ★★★★★ (1) · Livrare la 19,90 RON.
+  - The review switch-on of 14 Nov works: the result shows stars.
+  - The feed shipping fix of 14 Nov works: delivery shows 19,90, where Shopping showed 10 RON on 13 Nov.
+- **Live JSON-LD for 3039714, read 24 Nov:** price still 24.05 (without VAT), priceValidUntil still present (2027-11-24), no gtin, mpn still the SKU, the review still printed twice.
+  - None of the Blugento requests of 14 Nov is live after 10 days.
+  - The price Google shows (26,70) comes from Merchant Center, not the page code.
+
+### 2026-11-25 22:59 — IBM intranet banner: catalogue figures read for the copy
+- Catalogue copy of 2026-11-23 20:15: 515 live products, 417 in stock, 41 brands (c2c_length) among live products.
+- 360 of the 417 in stock have bio/organic/eco in the name (a name check, not a certification check). The other 57 are mostly S.Martino gluten-free baking, Happymais, Anthyllis cosmetics, Colour & Care hair dyes and steel bottles.
+- Oldest website order held: 2011-04-04.
+- Banner copy for the IBM partnership (code IBM15, 15%, promo products excluded) under review: „peste 350 de produse certificate BIO” holds on the name check; „unul dintre cele mai vechi magazine” to be replaced with a dated fact once the founding year is confirmed.

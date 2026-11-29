@@ -15,15 +15,20 @@ import core
 import health
 import product_card
 import views
+import views_blocks
+import views_compare
 
 OVERVIEW = {"title": "Overview", "url_path": "product-analysis"}
 PRODUCT = {"title": "Product page", "url_path": "product-page"}
+URL_ANALYSIS = {"title": "URL Analysis", "url_path": "url-analysis"}
 GOOGLE_FIELDS = ["name", "meta_title", "meta_description"]
 PARTS = ["Sales and stock", "Google", "Data checks"]
 
 
 def pages():
-    return [st.Page(page_overview, **OVERVIEW), st.Page(page_product, **PRODUCT)]
+    import views_url
+    return [st.Page(page_overview, **OVERVIEW), st.Page(page_product, **PRODUCT),
+            st.Page(views_url.page_url_analysis, **URL_ANALYSIS)]
 
 
 def open_product_page(sku):
@@ -40,6 +45,11 @@ def _products(prop, start, end, version):
 @st.cache_data(show_spinner=False, ttl=900, max_entries=8)
 def _searches(prop, start, end, version):
     return analysis.searches(prop, start, end)
+
+
+@st.cache_data(show_spinner=False, ttl=900, max_entries=32)
+def _pages(prop, start, end, query_id, version):
+    return analysis.search_pages(prop, start, end, query_id)
 
 
 def _version():
@@ -64,13 +74,46 @@ def _pick(label, options, key):
     return got if got in options else options[0]
 
 
-def _search_table(df, key, extra_cols, config):
-    cols = ["query", "impressions"] + extra_cols + ["position", "clicks", "product", "page"]
+def _clicked_row(df, key, config):
+    """A read-only table where a click on any cell picks its row. Returns the row number, or None."""
+    try:
+        st.dataframe(df, hide_index=True, column_config=config, on_select="rerun", selection_mode="single-cell",
+                     key=key)
+    except Exception:                                      # noqa: BLE001  (a Streamlit without cell clicks)
+        key += "_r"
+        st.dataframe(df, hide_index=True, column_config=config, on_select="rerun", selection_mode="single-row",
+                     key=key)
+    sel = (st.session_state.get(key) or {}).get("selection", {})
+    cells, rows = sel.get("cells") or [], sel.get("rows") or []
+    i = cells[0][0] if cells else (rows[0] if rows else None)
+    return i if i is not None and 0 <= i < len(df) else None
+
+
+def _search_table(df, key, extra_cols, config, prop, start, end, version):
+    """One row per search, each counted once. A click on a search lists every page of ours that showed for it."""
+    cols = ["query", "impressions"] + extra_cols + ["position", "clicks", "pages", "product", "page"]
     show = df[cols].rename(columns={"query": "Search", "impressions": "Impressions", "position": "Position",
-                                    "clicks": "Clicks", "product": "Product", "page": "Page"})
-    product_card.clickable_table(show, list(df["sku"]), key=key, hide_index=True, column_config={
+                                    "clicks": "Clicks", "pages": "Our pages", "product": "Product", "page": "Page"})
+    i = _clicked_row(show, f"{key}_{start}_{end}", {
         "Impressions": st.column_config.NumberColumn(format="%,.0f"), "Clicks": st.column_config.NumberColumn(format="%,.0f"),
-        "Position": st.column_config.NumberColumn(format="%.1f"), **config})
+        "Position": st.column_config.NumberColumn(format="%.1f"), "Our pages": st.column_config.NumberColumn(format="%d"),
+        **config})
+    if i is None:
+        return
+    row = df.iloc[i]
+    pages = _pages(prop, start, end, int(row["query_id"]), version)
+    st.markdown(f"**Our pages that showed for „{row['query']}”**, {start:%d %b} to {end:%d %b}")
+    product_card.clickable_table(
+        pages[["page", "product", "impressions", "clicks", "position"]].rename(columns={
+            "page": "Page", "product": "Product", "impressions": "Impressions", "clicks": "Clicks",
+            "position": "Position"}),
+        list(pages["sku"]), key=f"{key}_{start}_{end}_pages_{int(row['query_id'])}", hide_index=True,
+        column_config={
+            "Impressions": st.column_config.NumberColumn(format="%,.0f"),
+            "Clicks": st.column_config.NumberColumn(format="%,.0f"),
+            "Position": st.column_config.NumberColumn(format="%.1f")})
+    st.caption("Each page is counted on its own: when two of our pages showed in the same results, the pages add "
+               "up to more than the search. A click on a product page opens its window.")
 
 
 def page_overview():
@@ -78,7 +121,7 @@ def page_overview():
     views.need_cache()
     prop = analysis.default_property()
     if not prop:
-        st.markdown(f"Connect {views.google_label('search_console')} first: Marketing → "
+        st.markdown(f"Connect {views.google_label('search_console')} first: Google → "
                     f"{views.google_label('search_console')}.", unsafe_allow_html=True)
         return
     label = _pick("Window", analysis.WINDOWS, "pa_window")
@@ -92,35 +135,53 @@ def page_overview():
     if df.empty:
         st.info("No live products in the catalogue copy. Load the catalogue first.")
         return
-    shown = df[["SKU", "Product", "Impressions", "Clicks", "CTR %", "Avg. position", "Top search", "Website units",
-                "Stock", "In stock online"]]
+    shown = df[["SKU", "Product", "Impressions", "Clicks", "CTR %", "Avg. position", "Top search", "Viewed",
+                "Added to cart", "Bought (GA4)", "Website units", "Stock", "In stock online"]].copy()
+    shown.attrs = {}                                       # Streamlit can't send the date kept there
     product_card.clickable_table(shown, list(df["sku"]), key="pa_products", hide_index=True, column_config={
         "Impressions": st.column_config.NumberColumn(format="%,.0f"), "Clicks": st.column_config.NumberColumn(format="%,.0f"),
         "CTR %": st.column_config.NumberColumn(format="%.1f"), "Avg. position": st.column_config.NumberColumn(format="%.1f"),
         "Website units": st.column_config.NumberColumn(f"Website units, {analysis.months_label(months)}", format="%,.0f"),
-        "Stock": st.column_config.NumberColumn(format="%,.0f")})
+        "Stock": st.column_config.NumberColumn(format="%,.0f"),
+        **{k: st.column_config.NumberColumn(format="%,.0f") for k in ("Viewed", "Added to cart", "Bought (GA4)")}})
     packs = int(df["Pack"].sum())
     st.caption(f"Shown and clicked: {views.google_label('search_console')}, {start:%d %b} to {end:%d %b}. "
                f"Website units: WinMENTOR, website invoices, {analysis.months_label(months)}. Stock: Depozit central "
                "+ VANZARI EN-GROS. " + (f"For the {packs} packs (SKU/N), units and stock are WinMENTOR's singles. "
                                         if packs else "") +
-               "Views and add to cart, from Google Analytics for Romanian visitors only, join in Phase C. "
+               (f"Viewed, added to cart and bought: Google Analytics, visitors in Romania only, to "
+                f"{df.attrs['ga4_last']:%d %b}. " if df.attrs.get("ga4_last") else
+                "Viewed, added to cart and bought appear after the next Google Analytics Update (visitors in "
+                "Romania only). ") +
                "A click on a product opens its window.", unsafe_allow_html=True)
 
+    views_blocks.marketplace_only()
+
+    st.subheader("Searches that rose against a year earlier")
+    if not analysis.searches_ready(prop):
+        st.info("Houston now counts each search once, the way Search Console's Queries tab does. Press Update on "
+                "Google → Google Search Console to fetch those figures; until then the search tables stay empty.")
+        return
     queries = _searches(prop, start, end, version)
     a0, b0 = analysis.year_earlier(start), analysis.year_earlier(end)
-    st.subheader("Searches that rose against a year earlier")
     up = analysis.rising(queries)
-    if up.empty:
+    if not analysis.searches_held(prop, a0, b0):
+        st.info(f"Houston doesn't hold per-search figures for {a0:%d %b}–{b0:%d %b %Y} yet, so nothing can be "
+                "compared with a year earlier. They come from the old property, https://www.biomania.ro/: "
+                "Update on Google → Google Search Console says what's missing.")
+    elif up.empty:
         st.caption("No search rose in this window.")
     else:
         _search_table(up, "pa_rising", ["impressions_before", "change", "position_before"], {
             "impressions_before": st.column_config.NumberColumn(f"Impressions {a0:%d %b}–{b0:%d %b %Y}", format="%,.0f"),
             "change": st.column_config.NumberColumn("Change", format="%+,.0f"),
-            "position_before": st.column_config.NumberColumn("Position a year earlier", format="%.1f")})
-    st.caption(f"Impressions are not searches: they come close only when we rank near the top. Searches with "
-               f"„biomania” are left out; a search needs {analysis.MIN_RISING} impressions in this window. "
-               "Product and Page: the page Google showed most for it." +
+            "position_before": st.column_config.NumberColumn("Position a year earlier", format="%.1f")},
+            prop, start, end, version)
+    st.caption(f"Each search is counted once, as in Search Console's Queries tab, and Position is our best result "
+               f"for it. Impressions are not searches: they come close only when we rank near the top. Searches "
+               f"with „biomania” are left out; a search needs {analysis.MIN_RISING} impressions in this window. "
+               "Our pages: how many of ours showed for it; Page and Product: the one shown most. A click on a "
+               "search lists them all." +
                (" The year-earlier dates include 10–14 Sep 2025, when, by third-party reports, Google stopped "
                 "serving 100 results per page and Search Console lost many bot impressions, so the earlier figures "
                 "are inflated and rises look smaller." if analysis.touches_num100(start, end) else ""))
@@ -132,7 +193,7 @@ def page_overview():
     else:
         _search_table(asked, "pa_questions", ["impressions_before"], {
             "impressions_before": st.column_config.NumberColumn(f"Impressions {a0:%d %b}–{b0:%d %b %Y}",
-                                                                format="%,.0f")})
+                                                                format="%,.0f")}, prop, start, end, version)
     st.caption("A question search starts with " + ", ".join(f"„{w}”" for w in analysis.QUESTION_FIRST) +
                ", or contains " + ", ".join(f"„{w}”" for w in analysis.QUESTION_WORDS) +
                f"; it needs {analysis.MIN_QUESTION} impressions. Ideas for posts and for the creator. Google's own "
@@ -221,14 +282,15 @@ def page_product():
     st.caption(f"SKU {sku.strip()}" + (f" · EAN {ean}" if ean else " · no valid EAN") +
                (f" · [biomania.ro/{path}](https://www.biomania.ro/{path})" if path else ""))
     _name_and_meta(sku, rec, attrs)
-    labels = PARTS[:2] + [f"{PARTS[2]} ({len(found)})" if found else PARTS[2]]
+    labels = ["The chain", "Sales and stock", "eMAG and website", "Bought together", "Seasons", "Comparisons",
+              "SEO quality", "Did our changes work", "Google",
+              f"Data checks ({len(found)})" if found else "Data checks"]
     part = product_card._pick_part(f"pa_part_{sku}", labels)
-    if part == 0:
-        product_card._sales(r, rec, sku)
-    elif part == 1:
-        product_card._google(r, rec, sku, title=False)
-    else:
-        product_card._checks(r, rec, sku, found, title=False)
-    st.caption("Still to come on this page (Phases C and D): the chain week by week, eMAG Marketplace against the "
-               "website, bought together, seasons, comparisons with resellers and competitors, the rules check and "
-               "Google's view, trends, and whether our changes worked.")
+    show = [lambda: views_blocks.chain(sku, rec, r), lambda: product_card._sales(r, rec, sku),
+            lambda: views_blocks.emag_and_website(sku, rec, r), lambda: views_blocks.bought_together(sku, rec, r),
+            lambda: views_blocks.seasons(sku, rec, r), lambda: views_compare.comparisons(sku, rec, r),
+            lambda: views_blocks.seo_quality(sku, rec, r), lambda: views_blocks.changes_worked(sku, rec, r),
+            lambda: product_card._google(r, rec, sku, title=False),
+            lambda: product_card._checks(r, rec, sku, found, title=False)]
+    show[part if 0 <= part < len(show) else 0]()
+    st.caption("Still to come on this page (Phase D): Shopping prices, other shops' pages and trends.")

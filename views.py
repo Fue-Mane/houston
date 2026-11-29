@@ -906,6 +906,12 @@ def page_google_search_console():
             last = g.latest_date(prop)
         except g.GoogleError as e:
             st.error(str(e))
+        try:  # result types (search appearance), for Product Analysis: search_types.py
+            import search_types
+            st.success(search_types.result_text(search_types.pull(
+                prop, progress=lambda f, t: bar.progress(min(float(f), 1.0), f"Result types: {t}"))))
+        except Exception as e:  # noqa: BLE001  (the tables above are already stored)
+            st.warning(f"Result types weren't pulled: {e}")
     if not last:
         return
     for gap_start, gap_end, n in g.missing_ranges(prop):

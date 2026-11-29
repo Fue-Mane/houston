@@ -1,4 +1,4 @@
-"""Google Analytics page, in the Marketing section: Traffic sources first, then the data pulls and checks.
+"""Google Analytics page, in the Google section: Traffic sources first, then the data pulls and checks.
 
 Traffic sources shows where the website's visits and orders come from, by Google Analytics. The data tab is the
 existing page (views.page_google_analytics) without its title.

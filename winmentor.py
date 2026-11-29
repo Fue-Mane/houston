@@ -498,6 +498,18 @@ def product_details(e):
             "sales": sales, "owner": owner, "lots": lots, "cost": cost}
 
 
+def copy_label(src, run_at):
+    """Which delivery a stored copy came from: 'daily/2026/11/20261113-084834.zip' -> '13 Nov 2026 08:48'
+    (the courier's start time, as named in the bucket); history files -> their run time."""
+    m = re.search(r"(\d{8})-(\d{4})\d{2}\.zip$", src or "")
+    try:
+        if m:
+            return datetime.datetime.strptime(m.group(1) + m.group(2), "%Y%m%d%H%M").strftime("%d %b %Y %H:%M")
+        return datetime.datetime.fromisoformat((run_at or "")[:19]).strftime("%d %b %Y %H:%M")
+    except ValueError:
+        return run_at or ""
+
+
 def coverage():
     """Rows, databases and periods per raw list, for the WinMENTOR page."""
     with closing(connect()) as c:
@@ -506,7 +518,13 @@ def coverage():
             n, comps, first, last = c.execute(
                 f"SELECT COUNT(*), COUNT(DISTINCT company), MIN(NULLIF(period, '')), MAX(NULLIF(period, '')) "
                 f"FROM wm_{s}").fetchone()
-            out.append({"list": s, "rows": n, "databases": comps, "first": first or "", "last": last or ""})
+            got = c.execute("SELECT src, run_at FROM wm_versions WHERE set_name = ? AND period = ? "
+                            "ORDER BY run_at DESC LIMIT 1", (s, last or "")).fetchone()
+            label = copy_label(*got) if got else ""
+            shown = last or ""
+            if label:
+                shown = f"{shown} (copy {label})" if shown else f"copy {label}"
+            out.append({"list": s, "rows": n, "databases": comps, "first": first or "", "last": shown})
         codes = c.execute("SELECT company, COUNT(*) FROM wm_codes GROUP BY company").fetchall()
         unmatched = c.execute("SELECT s.company, COUNT(*) FROM wm_sales_ext s LEFT JOIN wm_codes k "
                               "ON k.company = s.company AND k.sku = TRIM(s.c3) WHERE k.sku IS NULL "

@@ -18,6 +18,7 @@ import core
 import notes
 import product_card
 import sales
+import views_social_orders
 
 EMAG_PARTS = [channels.MARKETPLACE, channels.WHOLESALE]
 LEI = st.column_config.NumberColumn(format="%,.0f")          # 1,234,567 (comma flag checked in Streamlit 1.66)
@@ -363,6 +364,7 @@ def _render(title, chans, key):
         _forecast()
     if chans == [channels.WEBSITE]:
         _heatmap(first, last)
+        views_social_orders.section(first, last)
     _bridge(data)
     _movers(data, key)
     if chans == [channels.WEBSITE]:

@@ -2,11 +2,15 @@
 
 Sign-in is shared with Google Analytics: see google_auth.py.
 
-Three tables, all daily, all with the date each row was pulled:
-- gsc_totals   whole site per day. Matches the Search Console graph.
-- gsc_pages    per page and device. Includes anonymised queries.
-- gsc_queries  per query, page and device. Google leaves out anonymised queries here,
-               so these sums are lower than gsc_totals. That is expected.
+Four tables, all daily, all with the date each row was pulled:
+- gsc_totals    whole site per day. Matches the Search Console graph.
+- gsc_pages     per page, device left blank: asking Google for the device too loses about two thirds of the
+                clicks (measured 3 Nov 2026). Includes anonymised queries, so it adds up to about the site total.
+- gsc_queries   per query, page and device. Google leaves out anonymised queries here,
+                so these sums are lower than gsc_totals. That is expected.
+- gsc_searches  per query, without the page: Google counts each search once and gives the site's best
+                position, as in Search Console's Queries tab. Also without anonymised queries.
+One property since 3 Nov 2026, sc-domain:biomania.ro: see history_until().
 """
 import datetime
 import time
@@ -23,8 +27,9 @@ ROW_LIMIT = 25000           # the API's maximum per request
 
 TABLES = {
     "gsc_totals": (["date"], ["date"]),
-    "gsc_pages": (["date", "page", "device"], ["date", "page", "device"]),
+    "gsc_pages": (["date", "page"], ["date", "page"]),
     "gsc_queries": (["date", "query", "page", "device"], ["date", "query", "page", "device"]),
+    "gsc_searches": (["date", "query"], ["date", "query"]),
 }
 
 
@@ -82,21 +87,107 @@ def _fetch(svc, prop, start, end, dimensions):
         start_row += ROW_LIMIT
 
 
+# --- one property since 3 Nov 2026 -----------------------------------------------------------------
+# Houston's Search Console is sc-domain:biomania.ro. Google sends that property only from 9 Sep 2026, so
+# merge_search_console.py filed the older history, from https://www.biomania.ro/, under it and wrote the last
+# day of that history in settings (gsc_www_history_until). Days up to then are still asked of the old property,
+# so a table pulled for the first time (gsc_searches) gets its history the same way.
+OLD_PROPERTY = "https://www.biomania.ro/"
+
+
+def history_until():
+    v = core.setting("gsc_www_history_until")
+    return datetime.date.fromisoformat(v) if v else None
+
+
+def _check_property(prop, until):
+    if until and prop == OLD_PROPERTY:
+        raise GoogleError(f"{OLD_PROPERTY} was merged into sc-domain:biomania.ro: choose that property.")
+    if not until and prop.startswith("sc-domain:") and latest_date(OLD_PROPERTY):
+        raise GoogleError("Run merge_search_console.py first (close Houston, run it, start Houston again), so the "
+                          f"history from {OLD_PROPERTY} is kept under the domain property.")
+
+
+def _history_fetched(prop, table, until):
+    """True once the table holds days up to `until` (the merged history), or a pull of them has completed."""
+    day = until.isoformat()
+    with closing(core.connect()) as c:
+        if c.execute("SELECT 1 FROM gsc_pulls WHERE property = ? AND table_name = ? AND start_date <= ? LIMIT 1",
+                     (prop, table, day)).fetchone():
+            return True
+        if table == "gsc_totals":
+            return c.execute("SELECT 1 FROM gsc_totals WHERE property = ? AND date <= ? LIMIT 1",
+                             (prop, day)).fetchone() is not None
+        pid = c.execute("SELECT id FROM dict WHERE kind = 'property' AND value = ?", (prop,)).fetchone()
+        return bool(pid) and c.execute(f"SELECT 1 FROM {table}_c WHERE prop = ? AND date <= ? LIMIT 1",
+                                       (pid[0], day)).fetchone() is not None
+
+
+PAGES_LAYOUT = "date,page"     # settings.gsc_pages_layout once gsc_pages holds per day and page only
+
+
+def _finish_pages_layout(prop, first):
+    """gsc_pages now holds per day and page from `first` on. Older days, which Google no longer holds, are deleted
+    rather than left in the old per-device kind (a third of the clicks)."""
+    with closing(core.connect()) as c, c:
+        pid = c.execute("SELECT id FROM dict WHERE kind = 'property' AND value = ?", (prop,)).fetchone()
+        if pid:
+            c.execute("DELETE FROM gsc_pages_c WHERE prop = ? AND date < ?", (pid[0], first.isoformat()))
+        c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('gsc_pages_layout', ?)", (PAGES_LAYOUT,))
+
+
+def _short(e):
+    s = str(e)
+    return "no permission for it" if "sufficient permission" in s else s[:160]
+
+
+def _split(start, end, until):
+    """A month cut at the last day of the old property's history."""
+    if until and start <= until < end:
+        return [(start, until), (until + datetime.timedelta(days=1), end)]
+    return [(start, end)]
+
+
 def pull(prop, start=None, end=None, progress=lambda f, t: None, svc=None):
-    """Pull [start, end] into all three tables, replacing any rows already stored for those dates.
-    Default: the full 16 months the first time; afterwards each table from 3 days before its own latest stored date."""
+    """Pull [start, end] into every table, replacing any rows already stored for those dates.
+    Default: the full 16 months the first time; afterwards each table from 3 days before its own latest stored date.
+    Days up to history_until() are asked of the old property and stored under prop."""
     svc = svc or service()
+    until = history_until()
+    _check_property(prop, until)
     today = datetime.date.today()
     end = end or today - datetime.timedelta(days=1)
     starts = {t: start or _table_resume(prop, t, today) for t in TABLES}
+    relayout = not start and core.setting("gsc_pages_layout") != PAGES_LAYOUT
+    if relayout:                                     # pages were stored per device: fetch all 16 months again
+        starts["gsc_pages"] = today - datetime.timedelta(days=HISTORY_DAYS)
     order = list(TABLES)
-    jobs = sorted((m_start, order.index(t), m_end, t) for t in TABLES
-                  for m_start, m_end in google_auth.month_chunks(starts[t], end))
+    jobs = [(a, order.index(t), b, t) for t in TABLES
+            for m_start, m_end in google_auth.month_chunks(starts[t], end)
+            for a, b in _split(m_start, m_end, until)]
+    if until and not start:                          # a table whose history was never fetched gets it again
+        first = today - datetime.timedelta(days=HISTORY_DAYS)
+        for t in TABLES:
+            if starts[t] > until and not _history_fetched(prop, t, until):
+                jobs += [(a, order.index(t), b, t) for a, b in google_auth.month_chunks(first, until)]
+    jobs.sort()
     pulled_at, counts = core.now(), {t: 0 for t in TABLES}
+    refused, missed = None, set()
     for step, (m_start, _, m_end, table) in enumerate(jobs, 1):
         dims, cols = TABLES[table]
         progress(step / max(len(jobs), 1), f"{table}: {m_start:%b %Y}")
-        rows = _fetch(svc, prop, m_start, m_end, dims)
+        source = OLD_PROPERTY if until and m_end <= until else prop
+        if source == OLD_PROPERTY and refused:
+            missed.add(table)
+            continue
+        try:
+            rows = _fetch(svc, source, m_start, m_end, dims)
+        except GoogleError as e:
+            if source != OLD_PROPERTY:
+                raise
+            refused = e                              # the old property: skip its history, keep pulling the rest
+            missed.add(table)
+            continue
         with closing(core.connect()) as c, c:
             if table == "gsc_totals":
                 records = [(prop, *r["keys"], int(r.get("clicks", 0)), int(r.get("impressions", 0)),
@@ -105,13 +196,22 @@ def pull(prop, start=None, end=None, progress=lambda f, t: None, svc=None):
                           (prop, m_start.isoformat(), m_end.isoformat()))
                 c.executemany(f"INSERT OR REPLACE INTO gsc_totals VALUES ({', '.join('?' * 7)})", records)
             else:  # compact storage: see core.write_compact
-                records = [dict(zip(dims, r["keys"]), clicks=int(r.get("clicks", 0)),
+                records = [dict({"device": ""}, **dict(zip(dims, r["keys"])), clicks=int(r.get("clicks", 0)),
                                 impressions=int(r.get("impressions", 0)), position=float(r.get("position", 0)))
                            for r in rows]
                 core.write_compact(c, table, prop, m_start.isoformat(), m_end.isoformat(), records)
             c.execute("INSERT INTO gsc_pulls VALUES (?, ?, ?, ?, ?, ?)",
                       (pulled_at, prop, table, m_start.isoformat(), m_end.isoformat(), len(records)))
         counts[table] += len(records)
+    if relayout and "gsc_pages" not in missed:
+        _finish_pages_layout(prop, starts["gsc_pages"])
+    if refused:
+        raise GoogleError(
+            f"Pulled the newer days ({', '.join(f'{n:,} rows into {t}' for t, n in counts.items())}), but not the "
+            f"history up to {until:%d %b %Y} for {', '.join(sorted(missed))}: Google refused {OLD_PROPERTY} "
+            f"({_short(refused)}). In Search Console, signed in with the Google account Houston uses, add the "
+            f"property {OLD_PROPERTY} (Add property, URL prefix); it should verify on its own, since the domain is "
+            "verified. Then press Update again: the missing history is fetched then.")
     return {"start": min(min(starts.values()), end).isoformat(), "end": end.isoformat(), "rows": counts}
 
 

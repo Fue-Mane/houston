@@ -3,6 +3,8 @@
 - Search Console figures per product page come from search_data, as everywhere else in Houston.
 - Website units are WinMENTOR's (sales_units, channel Website) and stock is Depozit central + VANZARI EN-GROS
   (health_products), as in the product window. For packs (SKU/N) both are counted in WinMENTOR's singles.
+- Searches come from gsc_searches, where Google counts each search once and gives our best position (as in
+  Search Console's Queries tab). The pages under a search come from gsc_queries, counted page by page.
 - Search Console has no data for 23 Jun - 8 Sep 2026, so every window starts on 9 Sep 2026 or later.
   A year earlier means the same dates in 2025.
 - Third-party reports (not Google) say Google stopped serving 100 results per page around 10-14 Sep 2025, which
@@ -137,9 +139,12 @@ def products(prop, start, end):
     search = sd.per_product(prop, start.isoformat(), end.isoformat(), {s: {"url_key": k} for s, (_, k) in cat.items()})
     months = recent_months()
     units = website_units(months)
+    import product_blocks
+    items, items_last = product_blocks.items_by_sku(start, end)    # Google Analytics, visitors in Romania
     rows = []
     for sku, (name, _) in cat.items():
         s = search.get(sku) or {}
+        seen = items.get(sku) or ((0, 0, 0) if items_last else (None, None, None))
         wm, stock, online, pack = hp.get(sku.strip(), (None, None, None, 1))
         impr = s.get("impressions") or 0
         rows.append({"sku": sku, "SKU": sku.strip(), "Product": name, "Impressions": impr, "Clicks": s.get("clicks") or 0,
@@ -148,54 +153,103 @@ def products(prop, start, end):
                      "Top search": s.get("top_query") or "",
                      "Website units": units.get((wm or "").strip(), 0) if wm else None,
                      "Stock": stock, "In stock online": None if online is None else ("Yes" if online else "No"),
-                     "Pack": (pack or 1) > 1})
+                     "Pack": (pack or 1) > 1, "Viewed": seen[0], "Added to cart": seen[1],
+                     "Bought (GA4)": seen[2]})
     df = pd.DataFrame(rows)
     if not df.empty:
         df = df.sort_values(["Impressions", "Clicks", "Product"], ascending=[False, False, True]).reset_index(drop=True)
+    df.attrs["ga4_last"] = items_last
     return df, months
 
 
-def _per_query(c, pid, start, end):
-    return {q: (impr or 0, clicks or 0, pos or 0.0) for q, impr, clicks, pos in c.execute(
-        "SELECT query, SUM(impressions), SUM(clicks), SUM(position * impressions) FROM gsc_queries_c "
+def _once(c, pid, start, end):
+    """{search id: (impressions, clicks, position x impressions)}: each search counted once (gsc_searches)."""
+    return {q: (impr or 0, clicks or 0, px or 0.0) for q, impr, clicks, px in c.execute(
+        "SELECT query, SUM(impressions), SUM(clicks), SUM(position * impressions) FROM gsc_searches_c "
         "WHERE prop = ? AND date BETWEEN ? AND ? GROUP BY query", (pid, start, end))}
 
 
+def _names(c, ids):
+    ids, out = list(set(ids)), {}
+    for i in range(0, len(ids), 500):
+        part = ids[i:i + 500]
+        out.update(c.execute(f"SELECT id, value FROM dict WHERE id IN ({','.join('?' * len(part))})", part))
+    return out
+
+
+def _by_url(cat):
+    return {u: (sku, name) for sku, (name, key) in cat.items() for u in sd.page_urls(key)}
+
+
+def searches_ready(prop):
+    """The latest day of per-search figures Houston holds for prop, or None before the first Update."""
+    with closing(core.connect()) as c:
+        try:
+            row = c.execute("SELECT MAX(date) FROM gsc_searches_c WHERE prop = ?", (sd._prop_id(c, prop),)).fetchone()
+        except Exception as e:                            # noqa: BLE001  (table not built yet)
+            if not core.missing_table(e):
+                raise
+            return None
+    return row[0] if row and row[0] else None
+
+
+def searches_held(prop, start, end):
+    """True when Houston holds per-search figures for some day between start and end."""
+    with closing(core.connect()) as c:
+        return c.execute("SELECT 1 FROM gsc_searches_c WHERE prop = ? AND date BETWEEN ? AND ? LIMIT 1",
+                         (sd._prop_id(c, prop), start.isoformat(), end.isoformat())).fetchone() is not None
+
+
 def searches(prop, start, end):
-    """Every search that showed the site in the window, with the same dates a year earlier and the page it showed
-    most. DataFrame: query, impressions, clicks, position, impressions_before, clicks_before, position_before,
-    page, sku, product."""
+    """Every search that showed the site in the window, each counted once, with the same dates a year earlier,
+    how many of our pages showed for it, and the one shown most. DataFrame: query_id, query, impressions, clicks,
+    position, impressions_before, clicks_before, position_before, pages, page, sku, product."""
     a, b = start.isoformat(), end.isoformat()
     a0, b0 = year_earlier(start).isoformat(), year_earlier(end).isoformat()
     with closing(core.connect()) as c:
         pid = sd._prop_id(c, prop)
-        now, before = _per_query(c, pid, a, b), _per_query(c, pid, a0, b0)
-        best = {}
+        now, before = _once(c, pid, a, b), _once(c, pid, a0, b0)
+        shown = {}
         for q, page, impr in c.execute("SELECT query, page, SUM(impressions) FROM gsc_queries_c WHERE prop = ? AND "
                                        "date BETWEEN ? AND ? GROUP BY query, page", (pid, a, b)):
-            if impr > best.get(q, (None, -1))[1]:
-                best[q] = (page, impr)
-        wanted = list(now) + list({p for p, _ in best.values()})
-        names = {}
-        for i in range(0, len(wanted), 500):
-            part = wanted[i:i + 500]
-            names.update(c.execute(f"SELECT id, value FROM dict WHERE id IN ({','.join('?' * len(part))})", part))
+            shown.setdefault(q, []).append((page, impr or 0))
+        names = _names(c, list(now) + [p for v in shown.values() for p, _ in v])
         cat = _catalogue(c)
-    by_url = {}
-    for sku, (name, key) in cat.items():
-        for u in sd.page_urls(key):
-            by_url[u] = (sku, name)
+    by_url = _by_url(cat)
     rows = []
-    for q, (impr, clicks, pos) in now.items():
+    for q, (impr, clicks, px) in now.items():
         i0, c0, p0 = before.get(q, (0, 0, 0.0))
-        url = names.get(best.get(q, (None, 0))[0], "")
+        pages = sorted(shown.get(q, []), key=lambda x: -x[1])
+        url = names.get(pages[0][0], "") if pages else ""
         sku, product = by_url.get(url, ("", ""))
-        rows.append({"query": names.get(q, ""), "impressions": impr, "clicks": clicks,
-                     "position": pos / impr if impr else None, "impressions_before": i0, "clicks_before": c0,
-                     "position_before": p0 / i0 if i0 else None, "page": url.replace(sd.SITE, "/") if url else "",
-                     "sku": sku, "product": product})
-    return pd.DataFrame(rows, columns=["query", "impressions", "clicks", "position", "impressions_before",
-                                       "clicks_before", "position_before", "page", "sku", "product"])
+        rows.append({"query_id": q, "query": names.get(q, ""), "impressions": impr, "clicks": clicks,
+                     "position": px / impr if impr else None, "impressions_before": i0, "clicks_before": c0,
+                     "position_before": p0 / i0 if i0 else None, "pages": len(pages),
+                     "page": url.replace(sd.SITE, "/") if url else "", "sku": sku, "product": product})
+    return pd.DataFrame(rows, columns=["query_id", "query", "impressions", "clicks", "position",
+                                       "impressions_before", "clicks_before", "position_before", "pages", "page",
+                                       "sku", "product"])
+
+
+def search_pages(prop, start, end, query_id):
+    """Our pages that showed for one search in the window, most impressions first. Each page is counted on its own,
+    so they can add up to more than the search. DataFrame: page, sku, product, impressions, clicks, position."""
+    with closing(core.connect()) as c:
+        pid = sd._prop_id(c, prop)
+        got = c.execute("SELECT page, SUM(impressions), SUM(clicks), SUM(position * impressions) FROM gsc_queries_c "
+                        "WHERE prop = ? AND query = ? AND date BETWEEN ? AND ? GROUP BY page",
+                        (pid, int(query_id), start.isoformat(), end.isoformat())).fetchall()
+        names = _names(c, [r[0] for r in got])
+        cat = _catalogue(c)
+    by_url = _by_url(cat)
+    rows = []
+    for page, impr, clicks, px in got:
+        url = names.get(page, "")
+        sku, product = by_url.get(url, ("", ""))
+        rows.append({"page": url.replace(sd.SITE, "/"), "sku": sku, "product": product, "impressions": impr or 0,
+                     "clicks": clicks or 0, "position": px / impr if impr else None})
+    df = pd.DataFrame(rows, columns=["page", "sku", "product", "impressions", "clicks", "position"])
+    return df.sort_values("impressions", ascending=False, kind="stable").reset_index(drop=True)
 
 
 def rising(df, top=TOP):

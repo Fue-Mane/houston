@@ -7,10 +7,12 @@ import core  # noqa: E402
 import views  # noqa: E402
 import views_health  # noqa: E402
 import views_orders  # noqa: E402
+import views_order_list  # noqa: E402
 import views_product_list  # noqa: E402
 import views_sales  # noqa: E402
 import views_marketing  # noqa: E402
 import views_analysis  # noqa: E402
+import views_instagram  # noqa: E402
 
 
 # --- light / dark switch (sidebar) -----------------------------------------------------------
@@ -69,6 +71,10 @@ st.markdown("""<style>
   background: linear-gradient(90deg, #4285F4, #34A853, #FBBC05, #EA4335);
   -webkit-background-clip: text; background-clip: text; color: transparent !important;
 }
+[data-testid="stSidebarNavLink"][href$="/instagram"] span {
+  background: linear-gradient(90deg, #F58529, #DD2A7B, #8134AF, #515BD4);
+  -webkit-background-clip: text; background-clip: text; color: transparent !important;
+}
 </style>""", unsafe_allow_html=True)
 views.compaction_gate()
 views.header()
@@ -82,9 +88,8 @@ pages = {
          st.Page(views.page_worklog, title="Work log", url_path="worklog")],
     "Sales": views_sales.pages(),
     "Marketing": [
-        st.Page(views.page_google_search_console, title="Google Search Console", url_path="google-search-console"),
-        st.Page(views_marketing.page_google_analytics, title="Google Analytics", url_path="google-analytics"),
-        st.Page(views.page_google_ads, title="Google Ads"),
+        st.Page(views_instagram.page_instagram, title="Instagram", url_path="instagram"),
+        st.Page(views_instagram.page_links, title="Tracked links", url_path="tracked-links"),
     ],
     "Product Analysis": views_analysis.pages(),
     "Catalogue": [
@@ -96,8 +101,14 @@ pages = {
         st.Page(views.page_log, title="Change log"),
     ],
     "Stock and orders": [
-        st.Page(views_orders.page_orders, title="Orders", url_path="orders"),
+        st.Page(views_order_list.page_suppliers, title="Suppliers", url_path="suppliers"),
+        st.Page(views_order_list.page_order_list, title="Order list", url_path="order-list"),
         st.Page(views_orders.page_winmentor, title="WinMENTOR", url_path="winmentor"),
+    ],
+    "Google": [
+        st.Page(views.page_google_search_console, title="Google Search Console", url_path="google-search-console"),
+        st.Page(views_marketing.page_google_analytics, title="Google Analytics", url_path="google-analytics"),
+        st.Page(views.page_google_ads, title="Google Ads"),
     ],
     "Store (later)": [st.Page(views.page_onsite_search, title="On-site search")],
 }

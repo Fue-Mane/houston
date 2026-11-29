@@ -23,6 +23,7 @@ import channel_units
 import channels
 import core
 import operator_requests
+import order_firms
 import winmentor as wm
 
 SALES_MONTHS = 3          # "sold recently" = sold at a price in the current month or the two before it
@@ -89,10 +90,12 @@ CHECKS = [
             "when there is none.",
      "why": "Ordering by supplier can't place it.", "fixer": "You or your mother name the supplier"},
     {"id": "producer_vs_supplier", "group": "Suppliers and activity", "level": "caution",
-     "title": "Website producer isn't who delivers",
-     "how": "Houston compares the producer on the website with the company that delivered the product last in "
-            "WinMENTOR, by the first word of each name. It lights up when they differ.",
-     "why": "Orders go to whoever delivers.", "fixer": "Your mother confirms the supplier"},
+     "title": "Supplier isn't who delivered last",
+     "how": "Houston compares the product's supplier (Stock and orders > Suppliers) with the company that "
+            "delivered it last in WinMENTOR. It lights up when the last delivery came from another supplier, "
+            "or when the product has no supplier.",
+     "why": "The product would be on the wrong supplier's order list.",
+     "fixer": "You, on the Suppliers page; your mother confirms the supplier"},
 ]
 CHECKS.append(channels.CHECK)
 GROUPS = ["Stock", "Matching", "EAN", "Suppliers and activity", channels.CHECK["group"]]
@@ -227,7 +230,7 @@ def _join(web, wmc):
 
 
 # --- the checks ---------------------------------------------------------------------------------
-def _checks(rows, wmc):
+def _checks(rows, wmc, firm_map=None):
     out = []                                    # (check id, code, product, what's wrong)
 
     def add(cid, r, detail):
@@ -275,9 +278,10 @@ def _checks(rows, wmc):
             add("dormant", r, f"No stock, nothing sold in {window}")
         if not r["supplier"]:
             add("no_supplier", r, f"No delivery found in {wmc['company']}")
-        elif r["producer"] and _company_key(r["producer"]) != _company_key(r["supplier"]):
-            add("producer_vs_supplier", r, f"Producer on the website: {r['producer']}; last delivered by "
-                                           f"{r['supplier']} on {r['last_delivery']}")
+        else:
+            why = order_firms.mismatch(firm_map, r)      # the Suppliers page's map; by first word if unreadable
+            if why:
+                add("producer_vs_supplier", r, why)
 
     on_site = {r["wm_code"] for r in rows if r["wm_code"]}
     for code, qty in sorted(wmc["sold"].items(), key=lambda x: -x[1]):
@@ -300,7 +304,8 @@ def rebuild(source="manual"):
         if wmc:
             operator_requests.verify(c, wmc["catalogue"])     # close the operator's requests WinMENTOR now shows
         rows = _join(web, wmc)
-        found = _checks(rows, wmc)
+        firm_map = order_firms.load_quietly(c)          # who each product is ordered from (Suppliers page)
+        found = _checks(rows, wmc, firm_map)
         found += channels.rebuild_quietly(c, run_at)
         found += channel_units.rebuild_quietly(c)          # units per product, month and channel
         pk = [r[1] for r in c.execute("PRAGMA table_info(health_products)") if r[5]]

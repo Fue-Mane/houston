@@ -296,10 +296,12 @@ def movers(data, by="code", n=10):
     return gains, losses
 
 
-def bundles(first, last, chans, min_orders=3, max_items=30, top=20):
+def bundles(first, last, chans, min_orders=3, max_items=30, top=20, only_code=None):
     """Pairs of products on the same order, for orders with 2 to max_items products in months first..last.
     The first product of a pair is the one bought less often, so the share reads: of the orders with this
-    product, how many also had the other one. Returns (DataFrame, orders looked at)."""
+    product, how many also had the other one. Returns (DataFrame, orders looked at).
+    only_code: only this WinMENTOR code's pairs, that product first, with the codes in columns code and also_code
+    and the number of orders with the product in df.attrs['product_orders'] (Product Analysis)."""
     from itertools import combinations
     months = month_range(first, last)
     marks = ",".join("?" * len(chans))
@@ -331,9 +333,19 @@ def bundles(first, last, chans, min_orders=3, max_items=30, top=20):
     for (a, b2), n in pairs.items():
         if n < min_orders:
             continue
-        first_, second = (a, b2) if (count[a], a) <= (count[b2], b2) else (b2, a)
+        if only_code is not None:                  # one product's pairs, that product first
+            if only_code not in (a, b2):
+                continue
+            first_, second = (a, b2) if a == only_code else (b2, a)
+        else:
+            first_, second = (a, b2) if (count[a], a) <= (count[b2], b2) else (b2, a)
         rows.append({"Product": names[first_], "Also bought": names[second], "Orders with both": n,
-                     "% of the product's orders": n / count[first_] * 100})
-    df = pd.DataFrame(rows, columns=["Product", "Also bought", "Orders with both", "% of the product's orders"])
+                     "% of the product's orders": n / count[first_] * 100, "code": first_, "also_code": second})
+    df = pd.DataFrame(rows, columns=["Product", "Also bought", "Orders with both", "% of the product's orders",
+                                     "code", "also_code"])
     df = df.sort_values(["Orders with both", "% of the product's orders"], ascending=False).head(top)
-    return df.reset_index(drop=True), len(orders)
+    df = df.reset_index(drop=True)
+    if only_code is None:                          # the Sales page: names only, as before
+        return df.drop(columns=["code", "also_code"]), len(orders)
+    df.attrs["product_orders"] = count.get(only_code, 0)
+    return df, len(orders)
