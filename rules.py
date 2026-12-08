@@ -1,7 +1,9 @@
 """The rules a product's name and meta fields must follow: the naming and meta rules agreed in the 27 and 30 Sep 2026
 session logs, the claim rules of work-plan item 5.1, and the checks of Houston's content audit (missing fields,
 duplicates, invisible characters). Plant-drink names follow the 7 Oct 2026 names (decided 30 Oct): no "vegetală"
-rule. Read-only; check(sku) returns one row per rule.
+rule. Three meta description rules were dropped on 30 Nov 2026: the „Cauți …?” opening, the fixed ending
+(„Importator unic Isola Bio.” / „Livrare gratuită peste 250 lei.”) and the banned-word list. Read-only; check(sku)
+returns one row per rule.
 
 Status: "Breaks" (the rule is broken), "Check" (Houston can't tell from the data, a person should look), "OK".
 """
@@ -13,8 +15,6 @@ from contextlib import closing
 import core
 
 BREAKS, CHECK, OK = "Breaks", "Check", "OK"
-ISOLA_END = "Importator unic Isola Bio."
-OTHER_END = "Livrare gratuită peste 250 lei."
 # words that need their diacritics (written without them in older names); only unambiguous ones
 NEEDS_DIACRITICS = {"fara": "fără", "bautura": "băutură", "bauturi": "băuturi", "zahar": "zahăr", "ovaz": "ovăz",
                     "faina": "făină", "otet": "oțet", "smantana": "smântână", "frisca": "frișcă", "adaugat": "adăugat",
@@ -22,10 +22,6 @@ NEEDS_DIACRITICS = {"fara": "fără", "bautura": "băutură", "bauturi": "băutu
 WEIGHT = re.compile(r"(\d+(?:[.,]\d+)?)\s?(kg|g|gr|ml|l|L|cl)\b\.?", re.I)
 WEIGHT_LAST = re.compile(r"\d+(?:[.,]\d+)?(?:\s?x\s?\d+(?:[.,]\d+)?)? (?:kg|g|ml|L)$")
 PLANT = ("cocos", "soia", "ovaz", "orez", "migdale", "alune", "spelta", "mei", "vegetal", "vegan", "caju")
-BANNED = [("cel mai", "a superlative"), ("cea mai", "a superlative"), ("beneficii", "health wording"),
-          ("indice glicemic", "a health claim not authorised in the EU"), ("pentru dieta", "diet wording"),
-          ("slabi", "weight-loss wording"), ("usoar", "a regulated 'light' claim"), ("pret ", "price wording"),
-          ("ieftin", "price wording")]
 
 
 def fold(text):
@@ -152,17 +148,6 @@ def check(sku, rec=None):
     else:
         add(BREAKS if len(desc) > 160 else OK, "Meta description of 160 characters or fewer",
             f"{len(desc)} characters.", "Session log 27 Sep")
-        opening = desc.split("?")[0] if "?" in desc else ""
-        add(OK if fdesc.startswith("cauti") and opening and len(opening) < 120 else BREAKS,
-            "Meta description opens with „Cauți …?”",
-            "" if fdesc.startswith("cauti") else f"It opens with „{desc[:40]}…”.", "Session log 27 Sep")
-        isola = "isola" in fold(v["brand"]) or "isola bio" in fname
-        end = ISOLA_END if isola else OTHER_END
-        add(OK if desc.endswith(end) else BREAKS, f"Meta description ends with „{end}”",
-            "" if desc.endswith(end) else f"It ends with „…{desc[-40:]}”.", "Session log 27 Sep")
-        bad = [(w, why) for w, why in BANNED if w in fdesc + " "]
-        add(BREAKS if bad else OK, "No superlatives, price, health or weight wording in the meta description",
-            "; ".join(f"„{w.strip()}”: {why}" for w, why in bad) if bad else "", "Session log 30 Sep")
     # the content audit's checks
     dup = v["other_names"].get(name.lower())
     add(BREAKS if dup else OK, "Name not used by another product", f"Same name as SKU {dup.strip()}." if dup else "",

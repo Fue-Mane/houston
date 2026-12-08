@@ -1,4 +1,5 @@
-"""Data health: the pre-flight checklist on the data, with who fixes each problem, and the operator's list."""
+"""Data health: the pre-flight checklist on the data, with who fixes each problem, the operator's list, and (since
+1 Dec 2026) the Page flags tab: the triage's page and technical problems counted per flag (views_triage.flags_tab)."""
 import datetime
 import html
 from collections import defaultdict
@@ -65,34 +66,9 @@ def current_theme():
     return "light" if (core.setting("theme") or "dark") == "light" else "dark"
 
 
-def _checklist_html(run, counts, by):
-    """The checklist. Each check with problems is a row that opens to show its products."""
+def card_style():
+    """The checklist card's styles, shared with the Page flags tab."""
     c = PALETTE[current_theme()]
-    checks = health.CHECKS
-    cleared = sum(1 for k in checks if not counts.get(k["id"]))
-    bar = "".join(f'<i style="background:{c["green"] if not counts.get(k["id"]) else c["red"]}"></i>' for k in checks)
-    rows = []
-    for g in health.GROUPS:
-        rows.append(f'<div class="pf-sec">{html.escape(g)}</div>')
-        for k in (x for x in checks if x["group"] == g):
-            n = counts.get(k["id"], 0)
-            color = c["green"] if not n else c["red"]
-            line = (f'<span class="pf-led" style="background:{color};box-shadow:0 0 5px {color}"></span>'
-                    f'<span class="pf-name">{html.escape(k["title"])}</span><span class="pf-lead"></span>'
-                    f'<span class="pf-val" style="color:{color}">{"OK" if not n else f"{n:,}"}</span>')
-            tip = html.escape(k["how"], quote=True)
-            if not n:
-                rows.append(f'<div class="pf-row" title="{tip}">{line}<span class="pf-chev"></span></div>')
-                continue
-            items = "".join(f"<tr><td>{html.escape(str(s))}</td><td>{html.escape(str(pn))}</td>"
-                            f"<td>{html.escape(str(d))}</td></tr>" for s, pn, d in by.get(k["id"], []))
-            rows.append(f'<details class="pf-d"><summary class="pf-row" title="{tip}">{line}'
-                        f'<span class="pf-chev">&#8250;</span></summary>'
-                        f'<div class="pf-body"><div class="pf-note">{html.escape(k["how"])} Why it matters: '
-                        f'{html.escape(k["why"])} Who fixes: {html.escape(k["fixer"])}.</div>'
-                        f'<div class="pf-scroll"><table><thead><tr><th>{k.get("head", ("SKU", "Product"))[0]}</th><th>{k.get("head", ("SKU", "Product"))[1]}</th><th>What\'s wrong</th>'
-                        f'</tr></thead><tbody>{items}</tbody></table></div></div></details>')
-    when = _when(run) if run else ""
     return f"""<style>
 .pf-card {{ background:{c["card"]}; border:1px solid {c["border"]}; border-radius:10px; padding:16px 20px 12px;
            color:{c["text"]}; }}
@@ -121,7 +97,38 @@ def _checklist_html(run, counts, by):
                 padding:6px 10px; border-bottom:1px solid {c["border"]}; }}
 .pf-scroll td {{ padding:5px 10px; border-bottom:1px solid {c["border"]}; vertical-align:top; }}
 @media (prefers-reduced-motion:reduce) {{ .pf-chev {{ transition:none; }} }}
-</style>
+</style>"""
+
+
+def _checklist_html(run, counts, by):
+    """The checklist. Each check with problems is a row that opens to show its products."""
+    c = PALETTE[current_theme()]
+    checks = health.CHECKS
+    cleared = sum(1 for k in checks if not counts.get(k["id"]))
+    bar = "".join(f'<i style="background:{c["green"] if not counts.get(k["id"]) else c["red"]}"></i>' for k in checks)
+    rows = []
+    for g in health.GROUPS:
+        rows.append(f'<div class="pf-sec">{html.escape(g)}</div>')
+        for k in (x for x in checks if x["group"] == g):
+            n = counts.get(k["id"], 0)
+            color = c["green"] if not n else c["red"]
+            line = (f'<span class="pf-led" style="background:{color};box-shadow:0 0 5px {color}"></span>'
+                    f'<span class="pf-name">{html.escape(k["title"])}</span><span class="pf-lead"></span>'
+                    f'<span class="pf-val" style="color:{color}">{"OK" if not n else f"{n:,}"}</span>')
+            tip = html.escape(k["how"], quote=True)
+            if not n:
+                rows.append(f'<div class="pf-row" title="{tip}">{line}<span class="pf-chev"></span></div>')
+                continue
+            items = "".join(f"<tr><td>{html.escape(str(s))}</td><td>{html.escape(str(pn))}</td>"
+                            f"<td>{html.escape(str(d))}</td></tr>" for s, pn, d in by.get(k["id"], []))
+            rows.append(f'<details class="pf-d"><summary class="pf-row" title="{tip}">{line}'
+                        f'<span class="pf-chev">&#8250;</span></summary>'
+                        f'<div class="pf-body"><div class="pf-note">{html.escape(k["how"])} Why it matters: '
+                        f'{html.escape(k["why"])} Who fixes: {html.escape(k["fixer"])}.</div>'
+                        f'<div class="pf-scroll"><table><thead><tr><th>{k.get("head", ("SKU", "Product"))[0]}</th><th>{k.get("head", ("SKU", "Product"))[1]}</th><th>What\'s wrong</th>'
+                        f'</tr></thead><tbody>{items}</tbody></table></div></div></details>')
+    when = _when(run) if run else ""
+    return card_style() + f"""
 <div class="pf-card">
   <div class="pf-head"><b>Pre-flight checklist</b>
     <span class="pf-muted">{cleared} of {len(checks)} clear, last check {html.escape(when)}</span></div>
@@ -145,6 +152,24 @@ def _check_explanations():
             st.caption(f"Why it matters: {check['why']} · Who fixes it: {check['fixer']}")
 
 
+def _flag_explanations():
+    """The Page flags, in plain words, after the pre-flight checks."""
+    try:
+        import triage
+    except Exception:                                      # noqa: BLE001  (triage not installed)
+        return
+    st.markdown("<h3><u>Page flags</u></h3>", unsafe_allow_html=True)
+    st.caption("The Page flags tab counts, per flag, the products whose page has that problem. The same flags appear "
+               "on Product Analysis > Overview as Page problems and Technical problems. Who fixes: the catalogue (Edit in "
+               "Catalogue, Bulk edit, Review and push); indexing and crawl problems come from Google's URL Inspection.")
+    for group, keys in triage.FLAG_GROUPS:
+        st.markdown(f"##### {group}")
+        st.markdown("\n".join(f"- **{k}**" + (f": {triage.FLAG_TEXT[k]}" if triage.FLAG_TEXT.get(k) else "") for k in keys))
+    st.markdown("##### Text rules")
+    st.markdown("One row per rule of rules.py that a product breaks, as on the Product page's SEO quality part. The "
+                "„no lapte” rule is left out: the plan wants „lapte” on plant drinks.")
+
+
 # --- Data health ----------------------------------------------------------------------------
 def page_health():
     st.header("Data health")
@@ -165,8 +190,8 @@ def page_health():
     counts = {k["id"]: len(by.get(k["id"], [])) for k in health.CHECKS}
 
     waiting = ops.listing("waiting")
-    tab_check, tab_how, tab_ops = st.tabs(["Pre-flight", "How each check works",
-                                           f"For the operator ({len(waiting)})" if waiting else "For the operator"])
+    tab_check, tab_flags, tab_how, tab_ops = st.tabs(["Pre-flight", "Page flags", "How each check works",
+                                                      f"For the operator ({len(waiting)})" if waiting else "For the operator"])
     with tab_check:
         left, right = st.columns([3, 1])
         with left:
@@ -174,12 +199,30 @@ def page_health():
         with right:
             _run_button("dh_run")
             st.caption("Point at a check to see what it looks at. Click a red check to see its products.")
+    with tab_flags:
+        _page_flags()
     with tab_how:
         st.caption("What each check looks at, in plain words. A green light means nothing was found; a red light "
                    "means at least one product needs fixing. A real EAN has 8, 12 or 13 digits and a correct last digit.")
         _check_explanations()
+        _flag_explanations()
     with tab_ops:
         _operator_tab(waiting)
+
+
+def _page_flags():
+    try:
+        import views_triage
+    except Exception as e:                                 # noqa: BLE001  (the triage patch not installed)
+        st.info(f"The Page flags need the triage (triage.py and views_triage.py): {e}")
+        return
+    left, right = st.columns([3, 1])
+    with left:
+        views_triage.flags_tab()
+    with right:
+        st.caption("Each row is one problem on product pages, with how many products have it. Click a row to see "
+                   "them. The flags come from the catalogue copy, Google's URL Inspection and rules.py; the main "
+                   "search, for the „main search word not in name” flag, uses the Overview's period.")
 
 
 OPERATOR_FIELDS = {ops.EAN: "Cod de bare (EAN)", ops.NAME: "Denumire"}

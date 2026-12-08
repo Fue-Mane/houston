@@ -13,6 +13,12 @@ import views_sales  # noqa: E402
 import views_marketing  # noqa: E402
 import views_analysis  # noqa: E402
 import views_instagram  # noqa: E402
+import views_keywords  # noqa: E402
+
+try:  # Keyword Research v2 (the lean run, 7 Dec 2026): a second page. The first page never depends on it.
+    import views_keywords_v2  # noqa: E402
+except Exception:  # noqa: BLE001  (a missing or broken v2 must never stop Houston)
+    views_keywords_v2 = None
 
 
 # --- light / dark switch (sidebar) -----------------------------------------------------------
@@ -91,7 +97,10 @@ pages = {
         st.Page(views_instagram.page_instagram, title="Instagram", url_path="instagram"),
         st.Page(views_instagram.page_links, title="Tracked links", url_path="tracked-links"),
     ],
-    "Product Analysis": views_analysis.pages(),
+    "Product Analysis": views_analysis.pages() + [
+        st.Page(views_keywords.page, title="Keyword Research", url_path="keyword-research")] + (
+        [st.Page(views_keywords_v2.page, title="Keyword Research v2", url_path="keyword-research-v2")]
+        if views_keywords_v2 else []),
     "Catalogue": [
         st.Page(views.page_products, title="Products"),
         st.Page(views.page_bulk, title="Bulk edit"),

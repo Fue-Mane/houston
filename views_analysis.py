@@ -1,12 +1,13 @@
 """Product Analysis (build plan step 5, Phase B): the section's two pages.
 
-- Overview: every live product on the way from a Google search to a sale on the website, for a window after the
-  Search Console gap, then the searches that rose against the same dates a year earlier, and question searches.
-  A click on a product opens its window, which has an "Open product page" button.
+- Overview: the Google rank table, then one period picker and two tabs. Triage (views_triage.py, 1 Dec 2026, redone
+  2 Dec): every live product by type in a demand × page-1 grid, one strip per product coloured by units sold, with
+  the products of the clicked square under it. Lame: the earlier sections as they were (the chain from a Google
+  search to a sale, eMAG Marketplace against the website, searches that rose against a year earlier, question
+  searches), with their own window. A click on a product opens its window, which has an "Open product page" button.
 - Product page: one product. Name, meta title and meta description are edited in place, into Review and push with
   a prediction, using the same widgets and checks as Catalogue > Products. "Edit in Catalogue" opens the product
   there for everything else. The product window's parts are reused as they are.
-The blocks listed under Features in the brief come in Phases C and D.
 """
 import streamlit as st
 
@@ -17,6 +18,8 @@ import product_card
 import views
 import views_blocks
 import views_compare
+import views_rank
+import views_triage
 
 OVERVIEW = {"title": "Overview", "url_path": "product-analysis"}
 PRODUCT = {"title": "Product page", "url_path": "product-page"}
@@ -124,9 +127,20 @@ def page_overview():
         st.markdown(f"Connect {views.google_label('search_console')} first: Google → "
                     f"{views.google_label('search_console')}.", unsafe_allow_html=True)
         return
+    version = _version()
+    views_rank.section(prop, version)
+    settings = views_triage.period_picker(prop)
+    tab_triage, tab_lame = st.tabs(["Triage", "Lame"])
+    with tab_triage:
+        views_triage.triage_tab(prop, settings)
+    with tab_lame:
+        _lame(prop, version)
+
+
+def _lame(prop, version):
+    """The Overview's earlier sections, moved here as they were on 1 Dec 2026."""
     label = _pick("Window", analysis.WINDOWS, "pa_window")
     start, end = analysis.window(prop, label)
-    version = _version()
     st.caption(f"{start:%d %b} to {end:%d %b %Y}, the latest day Houston holds. Search Console has nothing for "
                "23 Jun – 8 Sep 2026, so no window starts before 9 Sep.")
 

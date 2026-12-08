@@ -1567,3 +1567,279 @@ Plant drinks, flakes, pasta, gnocchi, vinegars and cooking creams, plus canonica
 - 360 of the 417 in stock have bio/organic/eco in the name (a name check, not a certification check). The other 57 are mostly S.Martino gluten-free baking, Happymais, Anthyllis cosmetics, Colour & Care hair dyes and steel bottles.
 - Oldest website order held: 2011-04-04.
 - Banner copy for the IBM partnership (code IBM15, 15%, promo products excluded) under review: „peste 350 de produse certificate BIO” holds on the name check; „unul dintre cele mai vechi magazine” to be replaced with a dated fact once the founding year is confirmed.
+
+### 2026-11-29 03:23 — Top 10 website sellers: copy drafted for review (nothing pushed)
+- Top 10 by website revenue, Jun–Nov 2026 (WinMENTOR Website-channel invoice lines, lei without VAT, to 26 Nov): 0041365, 3019009, 3038514, 12006, 12012, 3019092, 592582, 0036710, 12002, 0708604. 64 of 211 completed Magento orders in the period not yet matched to a Website invoice.
+- Drafts (name, meta description, short description, description, allergens, image labels) written to rules.py; meta title left empty. Review page published for Stefan (Claude artifact "Top 10 Product Pages"). Nothing queued or pushed.
+- Held: 3019009 and 3019092, so the November reading of the 33 plant drinks stays clean. Drafts ready for afterwards.
+- Found: all 33 plant-drink meta descriptions open „Cauți lapte de …?” and end „Importator oficial.”, both breaking rules.py (Law 307/2022; agreed ending „Importator unic Isola Bio.”). Decision for Stefan.
+- Found, claims: 592582 short description says „fără parfum”, but the INCI lists Parfum; 0708604 description has disease claims (gastroprotector, antiinflamator, ulcer, IBS, febră); 0036710 short description and image label say „fără zahăr” (6 g sugars/100 g), and the description says „bogat în proteine” (14% energy); 18 Colour & Care shades called „organică”, tagged c2c_etichete = bio.
+- Found, data: 0708604 still „Discovered – currently not indexed” (13 Nov); „kuzu” impressions go to /amidon-kuzu-bio-70g.html (serves 0702002) and -2245.html. 0041365 allergens field lacks gluten. Online in stock but WinMENTOR stock 0: 0041365, 12006, 12012. GA4 shows 3 item purchases for these 10 since June against about 57 invoices.
+- Search Console: 0041365 at position 2.8, but CTR 2.3% (1,173 impressions, 9 Sep–26 Nov); no meta description.
+- Next: Stefan runs Check Google for the 15 searches listed on the review page; Claude then adjusts the drafts.
+
+### 2026-11-29 17:11 — Product rank heatmap (monthly Search Console position per live product) built as a Claude artifact
+- Asked for: a heatmap with months on X, live products (name + SKU) on Y, cell = Search Console average position, green #1 → red #10 → dark red/black beyond. Blog posts and categories left out by joining only live `products` on `url_path`.
+- Built as a Claude artifact ("Product Rank Heatmap"), not in Houston yet. Data: gsc_pages_c, property sc-domain:biomania.ro, position weighted by impressions per month, read 29 Nov 2026 (newest day 2026-11-26). 511 of 515 live products have at least one month with impressions.
+- Found: per-page data in Houston starts 2025-07-05 (gsc_totals starts 2025-06-10; no www-property page rows held), so Jan–Jun 2025 are empty in the chart. Jul–Aug 2026 empty (known gap).
+- Found: the products with the most impressions mostly average position 8–15 per month, because the average covers every search they show for, long-tail included.
+- Open: whether to add the heatmap to Product Analysis → Overview as a Plotly chart (needs a patch for Stefan to install).
+
+### 2026-11-29 17:59 — Product Analysis > Overview: Google rank heatmap built (houston-rank-heatmap.zip), not yet installed
+- **Asked for (29 Nov):** a heatmap of each live product's Google position over time, two weeks per square, with the product's main search in the hover. Placed at the top of Product Analysis > Overview, above the Window choice.
+- **Granularity, measured first:** Search Console holds position per day per page. Share of product-periods (where the product showed) with ≥10 impressions, Sep 2025–Nov 2026: day 14%, week 39%, 2 weeks 50%, month 63%. Chosen: 2 weeks. A page's position averages every search it showed for: 0043192 averaged 11.8–17.8 per week (14 Sep–22 Nov 2026) while its main search „fulgi de ovaz fara gluten” held 7.9–11.3.
+- **Built:** rank_heatmap.py (data, eabcf2acc9) and views_rank.py (Plotly chart, f51ae46570), new. apply_rank_heatmap_patch.py adds 2 lines to views_analysis.py (b51d15081b → f9c3c82ac8): `import views_rank` and `views_rank.section(prop, _version())`. All or nothing, .bak-<date-time> copies, safe to run twice, stops if views_analysis.py changed.
+- **Rules in the code:** periods are Monday–Sunday two-week blocks from Mon 30 Dec 2024 (fixed, so they never shift). Cell = gsc_pages_c position weighted by impressions over days and devices, page matched on url_path. Main search = most impressions on that page in the period (gsc_queries_c, named searches only), with its own position. Black = held but 0 impressions; grey band = no per-page rows (before 5 Jul 2025; 23 Jun–8 Sep 2026); faded = <10 impressions. Colour: 1 green, 5 yellow, 10 red, 20 dark red, 40+ near black. Rows: most impressions first. Timeframe buttons 3m/6m/1y/All; no vertical hover line (it would list 515 products).
+- **Found:** a LEFT JOIN of products→dict inside the CTE made SQLite re-read it per Search Console row and the query timed out; inner joins + `WITH … AS MATERIALIZED` run in seconds.
+- **Tested:** load() on a bench database in Houston's schema (weighted positions, held days, gap, disabled product and blog page excluded, main search tie-break, no gsc_queries_c table): all passed. Chart on Houston's real figures (515 products × 50 periods, 13,850 squares, 6,824 faded) in Streamlit 1.65 dark theme at 1600 px: hover, timeframe buttons, text contrast checked. Figure built in ~1.4 s, cached as a dict per data version. Patch run twice on a copy of the code (CRLF kept), and against a changed views_analysis.py (stops, nothing written).
+- **Open:** Stefan installs; then confirm fingerprints and update the Houston skill (Overview now has the heatmap).
+
+### 2026-11-29 18:40 — Rank heatmap v1 installed; redone as a table (houston-rank-heatmap-v2.zip), not yet installed
+- **v1 installed and confirmed:** rank_heatmap.py eabcf2acc9, views_rank.py f51ae46570, views_analysis.py f9c3c82ac8 (apply_rank_heatmap_patch.py was unzipped into the Houston folder itself).
+- **Feedback on v1 (Plotly):** squares too small, no clear Product · SKU column, labels not lined up with rows, text not selectable, and none of the find / sort / fade / products controls of the Claude page. "Biggest improvement" was unclear.
+- **v2:** views_rank.py (ef705d9662) is now an inline Streamlit custom component (st.components.v2, shadow DOM, follows Houston's theme through --st-* variables), drawing an HTML table: sticky Product · SKU column, sticky month / day header, 34 px squares with the position printed, latest weeks scrolled into view. Controls: find product or SKU, sort, fade (none / 10 / 30 / 100 impressions), products (all / in stock / shown in the last 8 weeks). A click on a product name opens product_card.show (not when text is being selected). Hover: position, impressions, clicks, main search with its own position. Find, sort and scroll position survive reruns. rank_heatmap.py (461be7c1c4) adds is_in_stock. views_analysis.py unchanged.
+- **Sorts, now defined on the page:** "Last 8 wk" = impressions-weighted position over the last 4 two-week periods held (5 Oct – 26 Nov 2026). "vs year ago" = that against the same 4 periods 52 weeks earlier (6 Oct – 30 Nov 2025), ▲ = climbed, shown only with 30+ impressions in both windows. Sorts: most impressions, best position last 8 weeks, climbed most, dropped most, SKU, name. The chosen sort's definition is printed under the controls.
+- **Tested:** load() bench checks (incl. in stock) passed. Table on Houston's real figures in Streamlit 1.65 dark theme at 1600 px: layout, hover, "Climbed most" sort (top: 0901790 ▲ 22.1, products without enough impressions last), text selectable, product click opens the window and the sort survives the rerun. Payload 0.51 MB (515 products, 50 periods, 1,881 main searches). Upgrade run on a copy of the installed code (replaces 2 files with .bak copies; second run does nothing) and fresh install on the original code.
+- **Open:** install v2, confirm fingerprints, then update the Houston skill (Overview has the rank table; views_rank is a CCv2 component).
+
+### 2026-11-29 18:49 — Rank table v2 installed (files unpacked straight into the Houston folder)
+- Confirmed by fingerprint: rank_heatmap.py 461be7c1c4, views_rank.py ef705d9662, views_analysis.py f9c3c82ac8. The v2 zip was unpacked into the Houston folder itself, so the installer compared the files with themselves and said "Nothing to do"; no .bak copies of v1 were made (v1 is in the work log above). apply_rank_heatmap_patch2.py is left in the Houston folder and can be deleted.
+- Houston was not running at 18:5x, so the page itself was not checked here; it shows after the next start.
+- Handover from now on: one zip to download, with an installer that works from any folder.
+
+### 2026-11-29 19:17 — 0701829 Fior di Loto olive oil 750 ml: investigated; new page copy drafted for review (nothing pushed)
+- **Main fault:** meta description (and so the Product JSON-LD description) is grape seed oil text: „Ulei de samburi de struguri, ulei cu rol antioxidant, scaderea colesterolului…”; keywords „bio, ulei de struguri”. Same meta on 0701837 (linseed) and 0701833 (sunflower). No grape seed oil is live. „Scăderea colesterolului” is an unauthorised health claim.
+- **Search Console (to 26 Nov):** page 3–22 impressions a month since Jul 2025, 2 clicks in total. Searches with „măsline” land on the frying blog post (1,360 impressions, pos 19.2) and the category ulei-de-masline-bio (759, pos 44.1); the product page got 6 (pos 76). Site: „ulei de masline bio” 241 impressions, best pos 39.4.
+- **Odd searches** („dar asta”, „pret”, „găsesc în românia”, „gr-bio-03”, 1 impression each, Oct–Nov 2026): AI Mode follow-ups, counted by Search Console as new searches with positions starting at 1. Noise. GR-BIO-03 is a Greek certifier code: the bottle's origin and certifier must be checked, since the page says „sudul Italiei” and IT BIO 009.
+- **Live page (29 Nov):** indexed, canonical OK, last crawl 21 Oct. Breadcrumb JSON-LD skips the category. The blog post has no internal links. The category holds only this product, with an empty description.
+- **Sales:** WinMENTOR Jan–Nov 2026: BEBETEI 378, Website 7. GA4 landings Jun 2025–Nov 2026: cross-network (Ads) 239, organic 2. Stock: WinMENTOR 70, website qty 6.
+- **Drafted for Stefan** (Claude artifact „Fior di Loto Olive Oil Revamp”): name „Ulei de măsline extravirgin bio, extras la rece, Fior di Loto 750 ml”; meta description (152 chars, passes rules.py); short description; description (235 words, acidity figure removed per EU olive oil rules, origin left out until checked); ingredients, features, keywords, image labels; prediction text; category meta and intro; three blog edits (two links, two factual corrections).
+- **Open:** check bottle origin and certifier; run Check Google before pushing; fix 0701837 and 0701833 meta descriptions; ask Blugento for the category in the breadcrumb; the rank table's hover shows a „main search” with 1–2 impressions (needs a minimum).
+
+### 2026-11-30 04:18 — 0701829 olive oil: description revised by the user, built as HTML with claim fixes
+- The user rewrote Claude's 29 Nov draft description (richer: „De ce să îl alegi”, use and storage, nutrition tips, FAQ). Built as HTML with the FAQ in the site's existing pattern from 3033719: `<div class="bm-faq"><h3>Întrebări frecvente</h3><p><strong>Q</strong></p><p>A</p>…</div>` (no FAQPage JSON-LD on the site).
+- Swapped for claim rules (Reg. 1924/2006, olive oil marketing rules): „asociați cu un profil favorabil de risc cardiovascular” (a disease-risk claim) removed; „păstrează polifenolii, vitamina E”, „compuși antioxidanți”, „beneficii maxime” replaced with taste and aroma wording; „Aciditate redusă (~0,6%)” removed (acidity only with peroxide, waxes and UV values); FAQ acidity question made general (≤ 0,8% for extravirgin). Added the authorised claim „Bogat în grăsimi mononesaturate: 71 g la 100 ml” (77% of fatty acids, 77% of energy; thresholds 45% and 20%).
+- Fixed: „o lingură (10 ml) ≈ 82 kcal” → 15 ml ≈ 124 kcal; „are un prăjire în jur de 180–210°C” → „punctul de fum”; the storage line the heading promised was missing (added from the catalogue's storage field).
+- Heading „Sfaturi de consum și nutriție” → „Bine de știut”.
+- The text keeps „sudul Italiei”: still to be checked on the bottle (GR-BIO-03 seen in an AI Mode search). Review page updated (version 3). Nothing pushed.
+- The user found the rank table's main-search hover useful (it exposed „dar asta”); wants a clearer low-impressions signal rather than hiding it.
+
+### 2026-11-30 04:28 — 0701829 olive oil: description HTML redone with the user's text unchanged
+- Correction to the 04:18 entry: the user asked only for HTML, not edits. The swapped version is withdrawn. The description HTML is now the user's text word for word (checked), with the FAQ in the bm-faq block. Review page version 4.
+
+### 2026-11-30 18:40 — Meta description rules dropped from rules.py; patch houston-meta-rules.zip built (not installed)
+- Decision (30 Nov 2026, Product Page SEO project): meta descriptions no longer have a fixed „Cauți …?” opening, a fixed ending („Importator unic Isola Bio.” / „Livrare gratuită peste 250 lei.”) or a banned-word list. The other rules.py rules stay; rules from the new SEO playbooks get added as they are agreed.
+- Built houston-meta-rules.zip: rules.py without those three checks and without the ISOLA_END, OTHER_END and BANNED constants; nothing else in Houston changes. Only rules.py held these rules (used by views_blocks.py, SEO quality tab); core.py's push checks never had them.
+- Installer apply_meta_rules_patch.py plus install.cmd: finds the Houston folder itself (folder given, current folder, the folder it was unpacked into, else D:\vscode\projects\houston), replaces rules.py only when its fingerprint is 4f2c3a17fa, keeps rules.py.bak-<date-time>, says "Already installed, version meta-rules 1" on a second run.
+- Tested on stand-ins: old and new check() on 3 products, exactly the three rules gone and no other status changed; the installer in 7 cases (given folder, second run, edited rules.py, unpacked inside Houston, run from Houston, wrong folder, install.cmd).
+- After install, rules.py fingerprint should be 5fcbec04c2 (now 4f2c3a17fa). Not installed yet.
+
+### 2026-11-30 21:33 — Meta description rules patch installed (rules.py)
+- houston-meta-rules.zip ("meta-rules 1 (30 Nov 2026)") installed by the user.
+- Checked with list_code_files: rules.py fingerprint 5fcbec04c2, 164 lines, changed 2026-11-30 21:32 (before: 4f2c3a17fa). Matches the patch.
+- The SEO quality tab no longer checks the meta description's „Cauți …?” opening, the fixed ending or the banned words. All other rules are unchanged.
+- Product Page SEO plan: the Phase 0 text rules task is now done. The progress page was republished (version 5).
+
+### 2026-11-30 21:44 — Meta description check: what Magento outputs when the field is empty
+- Live page source of 11 products (5 with an empty meta description, 4 with their own, 2 shared), fetched 30 Nov 2026. Catalogue copy of 2026-11-23 20:15.
+- Empty meta description: Magento outputs the start of the description instead (HTML stripped, about 200–250 characters, cut mid-word). Entities are double-escaped (`&amp;nbsp;` in the source), so `&nbsp;` and `&Icirc;` show as text.
+- A filled meta description is output as written. og:description = the short description (empty on 4 of 11).
+- Found in passing: a filled meta title replaces the name in the title tag. 93 of 515 live products have one. On 0005878 (chocolate bar) the title is „Bomboane bio cu afine (fara zahar)”; on 08461011 (gelifiant) it is „Pudră pentru Budincă de Vanilie…”.
+- Also seen: 0011201 (lemon wafers) has a teff meta description and a cocoa wafer URL.
+
+### 2026-11-30 21:55 — Structured data check: product markup on 11 sample pages
+- Same 11 pages as the meta description check (fetched 30 Nov 2026), against the catalogue copy of 2026-11-23 20:15.
+- Each page has three JSON-LD blocks: BreadcrumbList, WebSite (SearchAction) and Product. There is no microdata.
+- Product `price` = `products.price`, the catalogue price without VAT, exactly, on all 11. The page shows the price with VAT, e.g. 0005878: markup 15, page 18,15 lei; 0701530: 31.31 against 34,75 lei. So the markup doesn't match the page.
+- No `gtin13` or other GTIN on any page. The catalogue has an EAN (`c2c_cod_ean`) for all 11.
+- BreadcrumbList when the product URL is opened directly: Pagina Principală > product, no category. Positions start at 0.
+- Correct: `brand` (= c2c_length) and `availability` (matches the page's „În Stoc” / „Stoc epuizat”). `aggregateRating` and `review` are null except 0042273, which lists its one review twice.
+- These go to Blugento (gtin13, price with VAT, category in the breadcrumb). The per-product check comes with the triage.
+
+### 2026-11-30 22:00 — Structured data: which fixes are ours (price, GTIN, breadcrumb)
+- New rule from the user: look for a setting of our own first; message Blugento only when there is none.
+- Price with VAT and GTIN: the Blugento Rich Snippets settings (read 14 Nov) have no setting for either. They are in the 14 Nov Blugento request. Not live on 30 Nov (11 pages: net price, no gtin13, priceValidUntil still there).
+- Breadcrumb with the category: the same settings page has a Breadcrumbs group whose fields were never recorded. To read next, before anything goes to Blugento.
+
+### 2026-11-30 22:04 — Blugento Rich Snippets settings read in full: no own fix for the breadcrumb either
+- The user pasted the whole System → Configuration → Rich Snippets page (30 Nov).
+- Breadcrumbs group: only „Enabled” = Yes. There is no option for the category. Magento's own „Use Categories Path for Product URLs” doesn't help: the canonical product URL would still have no category, and it adds one URL per category.
+- „Map Attributes” (attribute → English property name) requires „Use in Layered Navigation”. Magento 1 allows that only for dropdown, multiselect and price attributes. `c2c_cod_ean` is a text attribute, so the EAN can't be mapped to gtin13 without making it a dropdown with a category filter.
+- Conclusion: price with VAT, gtin13 and the category in the breadcrumb all need Blugento. Price and gtin13 were asked on 14 Nov (not live yet). The breadcrumb was never asked.
+
+### 2026-11-30 22:08 — Own routes for EAN and the breadcrumb category (correcting 22:04)
+- The 22:04 conclusion „all three need Blugento” was too early: only the Rich Snippets page had been read. The user asked for every place to be checked first.
+- EAN on the page: the Informaţii tab is Magento's attribute table (`product-attribute-specs-table`). It lists attributes set „Visible on Product View Page on Front-end”, Brand among them. Cod EAN (`c2c_cod_ean`) isn't listed, so that flag is off. Switching it on shows the EAN on every product page. `gtin13` in the JSON-LD: still to check which attributes „Map Attributes” offers.
+- Category: 0701833 also answers 200 at `/categorii-produse/produse-bio-de-baza/ulei-floarea-soarelui/ulei-bio-din-seminte-de-floarea-soarelui-fior-di-loto-750ml.html`. There, both the visible and the JSON-LD breadcrumb are Pagina Principală > Categorii Produse > Produse bio de baza > Ulei floarea soarelui > product. Its canonical points to the short URL, which has no category. The category page links to the short URL. Next: Catalog → Search Engine Optimizations and any Blugento canonical setting.
+- Pages saved in the Product Page SEO project, `data/site/`.
+
+### 2026-11-30 22:16 — Catalog → Search Engine Optimizations read: no canonical option for the category
+- Pasted by the user (30 Nov), store view scope: Product URL Suffix .html; Category URL Suffix empty; Use Categories Path for Product URLs = No; Create Permanent Redirect if URL Key Changed = Yes; Page Title Separator „-”; Use Canonical Link Meta Tag For Categories = No; For Products = Yes.
+- Magento 1's product canonical always drops the category, so no setting here makes the indexed page carry the category breadcrumb. Categories path = Yes would only add category-path duplicates that canonicalise to the short URL.
+- Found in passing: category pages have no canonical tag.
+- Next for the breadcrumb: the other sections in System → Configuration (Blugento modules).
+
+### 2026-11-30 22:36 — Nine Magento settings sections read: no setting, one own route (Miscellaneous Scripts)
+- Read with a console script (`tools/magento/config-settings.js` in the Product Page SEO project), at Default Config and the store view: SEO Enhancements, Magento Core Fixes, Duplicate Url Check, Display, Rich Snippets, Catalog, Tax, Design, Web. The file is in that project at `data/magento/2026-11-30_config-settings.txt`.
+- No setting for the markup price with VAT, gtin13, or the category in the breadcrumb. Tax: Catalog Prices = Excluding Tax (website); display Including Tax. SEO Enhancements covers category, pagination and filter canonicals and noindex, nothing for product breadcrumbs.
+- Display „Display SKU” is for the product list. The SKU on the product page is fixed in the theme. The EAN is in the page code only inside image file names on some products.
+- Own route: Design → HTML Head → Miscellaneous Scripts (it already holds Ahrefs analytics, Contentsquare, fonts). A script there can fix the Product JSON-LD in the browser: price from the page, gtin13 from the EAN (once Cod EAN is set visible on the product page), and a BreadcrumbList with the category. Caveat: Google reads it only after rendering. Its docs call JS-generated product markup less reliable for Shopping, so Blugento's server-side fix stays the proper one.
+- Found in passing: SEO Enhancements „Include Canonical Link on Category Page” = Yes. So category pages do get a canonical from Blugento, even though Catalog's own category canonical is No.
+
+### 2026-11-30 22:58 — Structured data fixes parked; two wrong meta titles deleted by hand
+- **Decision (user, 30 Nov):** markup price with VAT, gtin13 and the category in the breadcrumb are parked. They are small gains: Merchant Center gets price and GTIN from the feed and reports no mismatch, and a breadcrumb category doesn't rank a page. No stopgap script in Design → HTML Head → Miscellaneous Scripts. The 14 Nov Blugento request stands.
+- **Hand change (user, 30 Nov, Magento admin):** meta title deleted on 0005878 (it was „Bomboane bio cu afine (fara zahar)”) and 08461011 (it was the vanilla pudding's title). Live check 30 Nov ~22:50: titles now „Baton bio de ciocolata amaruie … Baule Volante 25g | Biomania.ro” and „Preparat (Gelifiant) pentru gemuri fără gluten, S.Martino 50g | Biomania.ro”. To be entered under Catalogue → Change log → Made by hand so „Did our changes work” can measure it.
+- Phase 1 triage spec (Product Page SEO plan): content flags now include „meta title filled”; the structured data flag is parked.
+
+### 2026-12-01 00:48 — Phase 1 triage of the product catalogue built (Product Page SEO project), research only
+- Built from Houston's data, 30 Nov – 1 Dec 2026: nothing written to the store or to Houston's code. Output: Product Page SEO project, analysis/triage/2026-11-30_triage.xlsx (sheets README, Triage, Type order, Visibility groups, Flags summary, CTR curve, AI Mode and carousel), the queries in analysis/triage/sql/01–08, the scripts in analysis/triage/tools/, the raw pulls in data/houston/2026-11-30_*.json.
+- Product type from the first words of the name (not the site categories): 113 types over 502 products; 13 excluded by the user (10 Happymais, 2 steel bottles, 1 grinder). Gels merged into one type, all detergents into one, pesto with tomato sauce, risotto with rice. Plant drinks and pasta stay one type each, with the material as a variant column.
+- Visibility, Search Console 2026-09-09..2026-11-26 (gsc_pages_c, gsc_queries_c, url_path join): invisible (<50 impressions) 339, fine 79, just off page 1 40 (8–12: 22, 13–20: 12, 21–30: 6), anonymised only (50+ impressions, no named search) 28, far off (main search beyond 30) 13, wrong searches 2, rarely clicked 1 (3018996), carousel 0. Our own CTR curve is flat and low (0.3% at position 3, 1.0% at 5, 0.9% at 8), so the B4 rule only fires when 3+ clicks are expected.
+- Found: gsc_appearance_c holds almost no merchant-listing rows for product pages (6 of 6,805 impressions on 3039714), so the carousel rule cannot bite. The AI Mode rule (position ≤1.5, no type or brand word) catches 4 searches with 5+ impressions, all misspellings or product-name searches; the real follow-ups sit under 5 impressions.
+- Content flags (catalogue copy 2026-11-30 23:02): no FAQ 439, brand logo empty 312, meta description empty 304, shared 49 (one teff text on 28 Fior di Loto products; 0701833 and 0701837 still carry the grape seed text, 0701829 no longer does), meta title filled 90, short description = name 137, empty 89, description under 600 chars 115, identical to another product 29, type word of the main search missing from the name 23 (14 plant drinks: „lapte”), nutrition empty 64, image label empty 20, EAN empty 16. rules.py port: weight rule 327, no diacritics 172, spaces 47.
+- Technical flags: out of stock online 118 (so missing from category pages), last crawl over 60 days 44, url_path ≠ url_key 19, not inspected 5, not indexed 2 (0706102, 0708604), canonical mismatch 0. URL Inspection rich results: aggregateRating, review and validFrom missing on 494 pages; shipping and return policy fields missing on 495 (parked).
+- Demand (sales_units 2025_12..2026_11 via health_products.wm_code; 491 SKU matches, 3 packs, 8 not found): 264,535 units, website 4,202 (1.6%). 194 of the 311 products with 100+ units are invisible on Google (unchanged from the 29 Nov baseline). Stock vs online: 19 with stock but out of stock online, 29 in stock online with zero WinMENTOR stock.
+- Priority = units_12m × invisibility weight (invisible 1.0, anonymised/far off 0.8, wrong 0.7, off page 1 0.5, rarely clicked 0.4, fine 0.1). Type order: Băutură vegetală, Paste, Cremă de cocos, Batoane, Biscuiți, Musli, Praf de copt, Făină, Cuburi pentru supă, Piure de fructe …
+- Houston skill: snapshot still out of date (rank table, rules.py); no propose_skills tool in this session.
+
+### 2026-12-01 01:59 — Triage tabs on Product Analysis > Overview built (houston-triage.zip), not yet installed
+- Asked for (1 Dec 2026, Product Page SEO project, plan houston-patches/triage/PLAN.md): the Phase 1 triage inside Houston, in plain words, with editable parameters; the Overview's earlier sections moved to a tab called Lame.
+- Built: triage.py (new; the data: product type from the first words of the name, the nine „Google shows it?” states from Search Console, sales per channel from WinMENTOR for the same period, page and technical problems from the catalogue copy, URL Inspection and rules.py, priority = sold × weight, type order) and views_triage.py (new; period picker, settings expander saved under settings 'triage_settings', four tiles, a Plotly bar chart of types by priority split by state, the product table with filters and a product-window click, an xlsx download, „How the states are decided”; the By type tab with the Sold vs Times shown dot chart and the type table; the Product page's triage lines; a Page flags card for Data health, not wired yet). views_analysis.py replaced (f9c3c82ac8 → 478a8de1a5): rank table, period picker, tabs Triage · By type · Lame. views_blocks.py gets two lines (seo_quality opens with views_triage.product_lines).
+- Period: This year (default), Last 12 months, Last 12 weeks, or months from–to; sales and Search Console share it. Thresholds are per 12 weeks and scale with the period's days with data (this year ×3).
+- Tested on a copy of the code against the real database (read-only): „This year” reproduces analysis/triage/2026-11-30_triage.xlsx (502 products, states 243/123/54/27/16/10/12/9/8, same type order, times shown and sold equal on every product; one product moved from Almost page 1 to OK on a 7.5 rounding). Build 12 s with rules.py, cached 30 min. In the browser (Streamlit 1.65, dark): tiles, chart, table, download, By type chart and table, Lame tab, Product page lines, period switch (Last 12 weeks → Not shown 336). Installer run twice on the copy (second run: already installed).
+- Found: on a log axis Plotly's add_hline takes log10 units; the threshold line is drawn as a line trace instead. Direct URLs (/product-analysis) redirect to the home page on a hard load; the sidebar links work.
+- Open: Stefan installs; then confirm fingerprints (triage.py 80a44cb26d, views_triage.py 49f9967a3e, views_analysis.py 478a8de1a5, views_blocks.py e4f4861c68) and update the Houston skill. Step B: the Page flags tab on Data health.
+
+### 2026-12-01 02:27 — Triage tabs installed and confirmed; Data health „Page flags” tab built (houston-triage-flags.zip), not yet installed
+- Triage patch installed by the user 1 Dec 2026 02:02; confirmed by fingerprint: triage.py 80a44cb26d, views_triage.py 49f9967a3e, views_analysis.py 478a8de1a5, views_blocks.py e4f4861c68 (67 code files). Houston skill updated (menu, triage data and settings, snapshot).
+- Built step B: views_health.py replaced (36e78b0b71 → e4a7958d1b). Data health tabs: Pre-flight · Page flags · How each check works · For the operator. Page flags = views_triage.flags_tab() in the pre-flight card's look: one row per flag with its count, opening to the products (SKU, product, what was found), grouped Page text · Page extras · Technical · Text rules (rules.py); the styles are shared through a new card_style(). „How each check works” ends with the flags in plain words (triage.FLAG_GROUPS, FLAG_TEXT). Needs the triage patch; the installer checks for triage.py and views_triage.py.
+- Tested on a copy of the live code against the real database: tab renders (304 meta description empty, 49 shared, 90 meta title filled, 139 short description = name, 115 short descriptions, 439 no FAQ, 312 brand logo empty, 2 not indexed, 5 not inspected, 118 out of stock online, 495 structured data missing…), a row opens to its products, the explanations show. Installer run twice (second run: already installed).
+- Open: Stefan installs; confirm the fingerprint, update the skill's menu line for Data health.
+
+### 2026-12-01 03:02 — Page flags tab installed; out-of-stock flag corrected (houston-triage-flags.zip rebuilt, triage.py fix not yet installed)
+- views_health.py e4a7958d1b installed by the user (1 Dec 2026 02:33): Data health has the Page flags tab.
+- Correction from the user (1 Dec): out-of-stock products do show on category pages as „Stoc epuizat” (seen on Fructe si legume bio), so the flag text „out of stock online, so missing from its categories” was wrong. triage.py now flags „out of stock online” and explains: shown as Stoc epuizat, the page and its category links stay. The Product Page SEO plan's „Display Out of Stock Products” task is closed as not needed.
+- houston-triage-flags.zip rebuilt: replaces triage.py (80a44cb26d → 48086986f4) and views_health.py (36e78b0b71 → e4a7958d1b), each only where it differs; tested on a copy of the live code (replaced triage.py only, second run „already installed”).
+- Checked for the user, 3019067 (soy drink): Search Console's custom range in their screenshot starts 9 Sep 2026; Houston holds the same 62 impressions and 2 clicks for 9 Sep – 26 Nov, plus 275 for 1 Jan – 22 Jun, so 337 for 2026. Named searches over 2026: 35 impressions in all, none with 15+, hence „Shown, searches hidden”.
+
+### 2026-12-01 03:13 — Out-of-stock flag removed from the triage (user's decision)
+- The user doesn't want an out-of-stock flag at all. triage.py no longer produces it (technical problems, FLAG_GROUPS, FLAG_TEXT). houston-triage-flags.zip rebuilt: triage.py 80a44cb26d → 6be2ee1687; views_health.py unchanged (e4a7958d1b, already installed). Tested on a copy of the live code: the flag table has no out-of-stock row.
+- Lesson: ask before rebuilding a flag the user questions; they decide what the page shows.
+
+### 2026-12-01 19:16 — Triage tab redone as the demand × page-1 grid (houston-triage-2.zip), not yet installed
+- The user rejected the first triage charts (1 Dec): the priority score had no scale, nine states were too many, the bar and dot charts added nothing over the rank table, and products fell to „OK” when their main search had few showings. New design agreed on a clickable mock (Claude artifact „Demand × Page 1 mock”, source Product Page SEO project houston-patches/triage-v2/mock.html).
+- Built triage 2: triage.py (6be2ee1687 → 0e98ef120a): per product demand = showings per 30 days with figures, place = the page's weighted average (the rank table's number), bucket = Dead / Dead, sells / Medium not page 1 / Medium page 1 / High not page 1 / High page 1, clicked = CTR ≥ the line; lines p1, p2 (quartiles of the period by default), sells (median), page1 (10), ctr (1%) in settings 'triage_settings' (None = quartile). No score, no states, no CTR curve. Flags and the main search unchanged.
+- views_triage.py (49f9967a3e → new): the five lines on one row (number inputs, Reset to quartiles), the grid as a st.components.v2 component (strips per product coloured blue→white→red by units sold on a log scale with a narrow white band at 100; hatched = page 1 under the CTR line; count badge; hover = totals and top 3; click → trigger „pick” → the square's products in a clickable table: Sold, Sold online, Shown / month, Place, CTR, Main search, Per 100 showings, Bucket, problems), an expander with every product, the xlsx download. By type tab and tiles removed. Product page lines use the bucket wording.
+- views_analysis.py (478a8de1a5 → 48ef0483ce): tabs Triage · Lame.
+- Tested on a copy of the live code against the real database: This year → p1 8.7, p2 53.3 showings a month, sells 177 units; Oțet: mere crud High not page 1 (place 11.5, 939 showings a month, 10,346 sold), rodie High page 1 clicked, mere 750 High page 1 not clicked; plant drinks: oat 1 L Dead, sells (6.3 a month, 3,168 sold), mei Medium page 1 clicked. Hand-set lines and Last 12 weeks recompute. Browser: grid, hover tip, click → table, sticky headers. Installer run twice (second: already installed).
+- Open: Stefan installs; confirm fingerprints; update the Houston skill (Overview: Triage · Lame; the grid).
+
+### 2026-12-01 20:11 — Triage 2 installed and confirmed
+- Installed by the user 1 Dec 2026 20:01; fingerprints match the patch: triage.py 0e98ef120a, views_triage.py 4168e5a6a6, views_analysis.py 48ef0483ce. Houston skill updated (Overview tabs Triage · Lame, the grid, the settings keys, snapshot). The Product Page SEO plan's „Triage in Houston” task is done; Phase 2 (keywords per type) starts in a fresh chat.
+
+### 2026-12-01 22:26 — Product Page SEO, Phase 2 started: plant drinks step 1 (long list)
+- DataForSEO calls for keyword work now go through the Product Page SEO project's tools/dataforseo/dfs.py (Labs and Google Ads, one task per call, raw answers and costs in that project's data/dataforseo/). Same login file as Check Google.
+- Decided by the user: no DataForSEO top-ups; when credits run out a new account's login replaces secrets/dataforseo.json. The account allows 6 calls a minute, the free balance call included.
+- Plant drinks long list built from Search Console 1 Jan - 26 Nov 2026, the shop's search box and Labs keyword_suggestions: 330 buying searches. Most of our plant drink impressions go to blog posts (Ce lapte vegetal preferi la cafea; laptele de migdale), and five category pages split the rest.
+- Balance after: $0.36.
+
+### 2026-12-01 23:28 — Product Page SEO: plant drinks keyword map ready for review
+- Check Google run by the user on 18 plant drink searches (6 products, phone and computer, 36 checks, about $0.08).
+- Page 1 for the big searches („lapte de ovaz”, „lapte de migdale”, „lapte de soia”, „lapte vegetal”) is mostly articles and home recipes; „lapte de cocos” and „lapte barista” are not ours (cans for cooking, dairy barista milk). Product pages win „… fara zahar” and „… barista”.
+- Keyword map: Product Page SEO project, analysis/keyword-map/bautura-vegetala.csv, 21 clusters with one owner page each. Waiting for the user's review.
+
+### 2026-12-01 23:59 — Product Page SEO: plant drinks keyword map approved
+- The user approved the 21 owner pages in analysis/keyword-map/bautura-vegetala.csv (Product Page SEO project), 1 Dec 2026.
+- Still open for plant drinks: main searches for the products that have none yet (e.g. 3025986, 3019067) and FAQ questions from the question searches, which the user wants in the bm-faq blocks.
+
+### 2026-12-02 00:15 — Product Page SEO: plant drinks product searches and FAQ list
+- 19 more plant drinks got a proposed main search (keyword map, Product Page SEO project). Google Ads volumes for 65 candidate phrasings ($0.09): only „lapte de nuci” (90), „lapte de ovaz fara zahar” (50), „bautura de soia” (20) and three at 10 have any.
+- All 33 plant drinks already have a 3-question bm-faq (name, product, sugar/gluten). FAQ list bautura-vegetala_faq.csv: searched topics not yet answered, by drink (benefits, contraindications, calories, fasting, heating, children).
+- DataForSEO balance: $0.14.
+
+### 2026-12-02 02:52 — Keyword Research section built (houston-keyword-research.zip), not yet installed
+- New section Product Analysis > Keyword Research: Overview (every type, its products, columns A, P, B, C filled in from the steps' states) and one tab per part of the keyword playbook (A, P, B, C), each step with its state, date, cost and table or chart. No fetch buttons: the user asks in the chat, Claude fetches with tools.
+- New files keyword_research.py (storage kw_fetches, kw_rows, kw_label_log, kw_steps, kw_types; DataForSEO Labs and Google Ads calls through serp_check._send; Search Console read live per type) and views_keywords.py. app.py gets the menu entry. mcp_server.py gets five tools: keyword_status, keyword_fetch, keyword_save, keyword_check_google, keyword_load_saved. They write only the kw_ tables (and Check Google's own tables for a check); paid calls go out only with go=true.
+- A label the user changes in Houston is saved as theirs and Claude's saves never replace it.
+- Delivered 2 Dec 2026 in the Product Page SEO project: houston-patches/keyword-research/houston-keyword-research.zip. Expected fingerprints after install: app.py a54b656ab7, mcp_server.py 21f3a7512a, keyword_research.py 857198da14, views_keywords.py a7c47671e0.
+- Tested on a copy of Houston (page, tools, installer). Not tested with a real paid answer through the new tool.
+- After install: restart Houston and the Claude desktop app; Claude confirms fingerprints, loads the plant drink research, updates the houston skill.
+
+### 2026-12-02 03:15 — Keyword Research installed and confirmed; plant drink research partly loaded
+- Installed by the user on 2 Dec 2026 02:55; fingerprints match the patch: app.py a54b656ab7, mcp_server.py 21f3a7512a, keyword_research.py 857198da14, views_keywords.py a7c47671e0. The five keyword tools answer.
+- Plant drinks (Băutură vegetală) loaded through the tools, free: the 12 saved DataForSEO answers (A2, A3, A5, A7, P2), the starting words and the rule for the type's searches, the kinds of the 50 competitor sites, the labels of the 49 gap searches and of the 18 checked searches, the main search of 31 products, the keyword map (40 main searches, 21 approved by the user on 1 Dec) and the 5 searches left out.
+- Not loaded yet: Claude's labels for the 1,310 searches of A5, the kind of the 127 winning pages (A4), the question topics (A6) and what each first-page result is (A8R). About 1,800 rows: too many to send row by row; a way to load rows from a file is to be added to keyword_save.
+- The user finds the page plainer than the mock (https://claude.ai/artifact/FSNVuLEQnVbT5GttnK4Ta5): Streamlit's standard tables against the mock's drawn ones.
+
+### 2026-12-02 22:05 — Keyword Research page redrawn like the mock (houston-keyword-research-2.zip), not yet installed
+- The user asked for the page to look like the mock. views_keywords.py is now one custom component (st.components.v2, inline, like the triage grid): Overview and the tabs A, P, B, C drawn with the mock's compact tables, tags, small bars and step strip. It sends back the type picked, a label the user changed (saved as the user's) and a product to open.
+- keyword_save gets a file option: a .json list of rows inside the Product Page SEO project, for long lists (keyword_research.rows_from_file).
+- Delivered 2 Dec 2026 in the Product Page SEO project: houston-patches/keyword-research-2/houston-keyword-research-2.zip. Expected fingerprints after install: views_keywords.py 247e913a02, keyword_research.py b73f5f12ae, mcp_server.py 262b163af2. app.py and the database are untouched.
+- Tested on a copy of Houston: every tab, a label changed by hand, switching type, opening a product window, loading rows from a file, the installer.
+- After install: Claude loads the remaining plant drink labels from houston-patches/keyword-research-2/rows/.
+
+### 2026-12-02 22:28 — Keyword Research 2 installed and confirmed; plant drink research fully loaded
+- Installed by the user on 2 Dec 2026; fingerprints match the patch: views_keywords.py 247e913a02, keyword_research.py b73f5f12ae, mcp_server.py 262b163af2 (app.py unchanged, a54b656ab7). The page is now one custom component drawn like the mock.
+- keyword_save(file=...) works: the remaining plant drink labels were loaded from files in the Product Page SEO project (houston-patches/keyword-research-2/rows/): A5 1,310 searches, A4 126 winning pages, A6 107 question topics, A8R 256 first-page results. Every row of A2, A3, A4, A5, A6, A8, A8R, P4 and C7 for Băutură vegetală now has a label.
+- secrets/dataforseo.json holds two logins, one under the other (the old account and a new one), so it isn't valid JSON and every DataForSEO call stops with that message. To fix: keep only the new login, on one line.
+
+### 2026-12-03 02:10 — 2026-12-03 02:10 — Keyword spellings patch built (not installed)
+- Bug: kw_rows merged fetched rows on the folded search, so two spellings (naut 6600, năut 1000) overwrote each other; the last one fetched won. Google Ads rows also blanked Labs' intent ("" replaced a filled value).
+- Fix in keyword_research.py: _upsert(fetched=True) from record(); in steps A3, A5, A7, P2 the spelling with more searches keeps search, volume, peak and peak_ratio, the other goes under "other spellings"; an empty fetched value never replaces a filled one. Claude's and the user's own saves behave as before.
+- Tested on a private copy with an empty database: 11 checks pass; the same checks fail on the current file (b73f5f12ae).
+- Zip: Product Page SEO/houston-patches/keyword-spellings/houston-keyword-spellings.zip. New fingerprint after install: keyword_research.py efa9851af7.
+- Data already hit: Năut A5 naut, naut conserva, naut prajit (fixed by hand 3 Dec); Băutură vegetală A7: two rows lost their intent label.
+
+### 2026-12-05 17:27 — Keyword spellings patch installed (confirmed)
+- keyword_research.py fingerprint efa9851af7, as built; backup keyword_research.py.bak-20261203-021103 (installed 3 Dec, 02:11).
+
+### 2026-12-06 17:03 — Keyword Research 3 installed and confirmed: a block for every step of part C
+- Why: the tab „C · Decide” listed C1–C8 but drew only C7 and C8 (the gap was already in the mock of 2 Dec).
+- Installed by the user on 6 Dec 2026, 16:57 (`houston-keyword-research-3.zip`, built 5 Dec). Fingerprints confirmed: `views_keywords.py` 52f500aabb, `keyword_research.py` 0bf1e085a6, `mcp_server.py` 3c72111a6a.
+- Page: tab C now draws one block per step. C1 Score, C2 Reach and C6 Owner page show rows from `kw_rows` (new row steps C1, C2, C6; C2's label is the reach: Within reach / Possible / Hard). C3 Kind of page (A8's label against the kind of the owner page), C4 Seasons (best month; live-by day = 8 weeks before that month starts) and C5 Best sellers first (products shown under 50 times in 12 weeks first, by units sold) are worked out on the page and hold no rows. P5 and C6 read the same owner list. Tab P: P1, P2 and P3 show their state and note.
+- No table added or changed. No new tool: `keyword_save` now accepts rows for C1, C2 and C6 and refuses them for C3, C4, C5.
+- Loaded from files already in the SEO project (nothing recomputed): Năut C1 (10 groups, scored 5 Dec), Băutură vegetală C1 and C2 (40 main searches each, from the 1–2 Dec map).
+- Seen on the live page: Năut and Băutură vegetală show all eight blocks; no browser error.
+
+### 2026-12-07 00:37 — Keyword Research v2 built (a second, lean page); waiting for the install
+- Asked by Stefan on 7 Dec 2026 after the năut trial: a leaner keyword research page, called Keyword Research v2, without touching the current one.
+- New page Product Analysis > Keyword Research v2: four steps (1 Where we stand, 2 What people search, 3 What Google shows, 4 The map) instead of 26. New files keyword_research_v2.py and views_keywords_v2.py; app.py gets one menu line; mcp_server.py gets two tools (keyword_v2_status, keyword_v2_note). keyword_research.py, views_keywords.py and the database's tables are not touched.
+- v2 reads the same kw_rows as the first page and stores only one note per step (kw_steps, codes S1 to S4). A step's state is worked out from its rows. Notes are held to 400 characters.
+- Tested on a private copy with a copy of the database (deleted afterwards): Năut, Băutură vegetală, a type with nothing; a label changed on the page; the first page and keyword_status unchanged; the two tools; the installer against throwaway folders. Not tested: light theme, phone width.
+- Delivered as houston-keyword-research-v2.zip (Product Page SEO project, houston-patches/keyword-research-v2/, with PLAN.md). Expected fingerprints after the install: keyword_research_v2.py c2f9b4d84d, views_keywords_v2.py f77cc016ed, app.py 488433534a, mcp_server.py ee291ab661.
+- Not installed yet. After the install: confirm the fingerprints, save a short note per step for Năut and Băutură vegetală, update the houston skill (24 tools, 70 files).
+
+### 2026-12-07 01:12 — Keyword Research v2 installed and confirmed
+- Installed by Stefan on 7 Dec 2026 at 00:40. Fingerprints match: keyword_research_v2.py c2f9b4d84d, views_keywords_v2.py f77cc016ed, app.py 488433534a, mcp_server.py ee291ab661. keyword_research.py and views_keywords.py are unchanged (0bf1e085a6, 52f500aabb).
+- The two new tools answer (keyword_v2_status, keyword_v2_note). One short note per step saved for Năut and Băutură vegetală.
+- Houston now has 70 code files and 24 tools.
+
+### 2026-12-07 01:55 — Keyword Research v2.1 built (questions and recipes apart); waiting for the install
+- Asked by Stefan on 7 Dec 2026: split questions from recipes in v2, and list a page's questions most searched first with the searches a month in brackets.
+- keyword_research_v2.py and views_keywords_v2.py change; nothing else. The stored label stays „Question or recipe” (the first page needs it); the split is data {what: 'Question' | 'Recipe'} on the A5 (or A3, A6) row, with what_by 'user' when set on the page.
+- Data saved today with keyword_save (harmless to the first page): Năut 409 searches split (97 Question, 312 Recipe) and 4 A6 rows marked Recipe; Băutură vegetală 110 split (70 and 40) and 40 A6 rows marked Recipe.
+- Tested on a private copy with a copy of the database (deleted afterwards), and the installer against throwaway folders. Not tested: light theme, phone width.
+- Delivered as houston-keyword-research-v2-1.zip (Product Page SEO project, houston-patches/keyword-research-v2-1/, with PLAN.md). Expected fingerprints: keyword_research_v2.py 1e00a11a34, views_keywords_v2.py f3c298b7ed. Not installed yet.
+
+### 2026-12-07 22:18 — Finding: bio products with plain „arome naturale” (carousel research, bio vs natural)
+- Catalogue copy (loaded 30 Nov): 362 live products carry an EU organic certificate in c2c_certifications (leaf image or „certificat ecologic”, ICEA/COSMOS/detergents excluded); 263 of them in stock. Used as „300+ produse bio certificate” in the bio vs natural carousel.
+- 13 live bio products list plain „arome naturale” / „aromă naturală” (no named source) in c2c_ingredients, 10 of them in stock: 0828177, 0707200, 0827771, 0827772 (Taste of Nature bars), 0036111, 0036112, 0036113, 0037513 (Fior di Loto), 0001775, 0827527, 0707435, 0707436 (La Finestra sul Cielo), 0310069 (Vivibio).
+- Since 2022, organic food may only use natural flavouring substances or „natural X flavouring” (95% from X): Reg. 2018/848 art. 30(5)(a)(iii) with Reg. 1334/2008 art. 16(2)-(4); plain „natural flavouring” (art. 16(6)) is out. Likely a translation shortcut on the site: check the labels and fix the ingredient texts.
+- Open item: catalogue content check, not done yet.
+
+### 2026-12-08 00:15 — Keyword Research v2.1 installed and confirmed
+- Installed by Stefan; on 8 Dec 2026 the fingerprints match: keyword_research_v2.py 1e00a11a34, views_keywords_v2.py f3c298b7ed. Nothing else changed.
+- Năut, keyword map (C7 row „naut bio”): the product page's questions re-picked, five, most searched first, each to link to the blog post that owns the search.
+
+### 2026-12-08 05:10 — Hummus post read as a recipe; the blog's breadcrumb name is empty
+- Google's Rich Results Test (run by the user) reads https://www.biomania.ro/blog/humus-de-naut as a Recipe, with no errors. The 18 notes are optional fields (video, ratings, a category word, a name and picture per step).
+- The same test shows one critical error, in the blog's own breadcrumb data: the second item (the blog level, https://www.biomania.ro/blog/) has an empty name. Re-read 8 Dec 05:10 on the hummus post and on /blog: empty on both; the trail on the page shows „Pagina Principală / / title” and the blog page's title is „| Biomania.ro”.
+- It is on every blog page, not from the recipe block. It started when the blog's title was emptied on 5 Dec (Blog → Settings) to take „Blog Biomania.ro - ” off the post titles.
+- To try: a short blog title („Blog”) in Blog → Settings, then re-read the post titles, the breadcrumb data and the blog page's title.
+- The hummus post now shows in the blog list, dated 08.12.2026 05:00.
+
+### 2026-12-08 05:14 — Blog title set to „Blog” (the user, Blog → Settings)
+- Re-read 8 Dec 05:13 on the hummus post, /blog and /blog/cat/retete-bio.
+- Breadcrumb data now has a name at the blog level: Pagina Principală / Blog / post title. The trail on the page shows the same. The critical error's cause is gone.
+- The blog page's title is now „Blog | Biomania.ro” (was „| Biomania.ro”).
+- Side effect: every post and blog category title now starts with „Blog - ” (7 characters; before 5 Dec it was „Blog Biomania.ro - ”, 19). Hummus post title: 65 characters with it, 58 without.

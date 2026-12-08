@@ -1,7 +1,8 @@
 """Houston MCP server for Claude Desktop.
 
-Read-only access to Houston's database. The only thing it can write is the work log, notes/worklog.md,
-and every write keeps a backup in notes/backups/.
+Read-only access to Houston's database. It can write two things: the work log, notes/worklog.md (every write keeps a
+backup in notes/backups/), and, through keyword_research.py, the Keyword Research tables (kw_...) and Check Google's
+own tables when Claude runs a check. A paid DataForSEO call goes out only when a keyword tool is called with go=True.
 """
 import datetime
 import re
@@ -745,6 +746,150 @@ def search_code(text: str, max_results: int = 100) -> dict:
                 if len(hits) >= min(int(max_results or 100), 500):
                     return {"hits": hits, "truncated": True}
     return {"hits": hits, "truncated": False}
+
+
+# --- Keyword Research (Product Analysis > Keyword Research): Claude's narrow tools ---------------------------------
+# The only tools that write the database, and only the kw_ tables (plus Check Google's own tables for a check).
+# Nothing here can touch the catalogue, the store, sales or any other table, and nothing deletes a fetched answer.
+try:
+    import keyword_research as kw
+    TABLE_NOTES.update(kw.TABLE_NOTES)
+except Exception:  # noqa: BLE001  (a missing or broken module must never stop the server)
+    kw = None
+
+
+def _kw(call):
+    if kw is None:
+        return {"error": "keyword_research.py is missing from Houston's folder, or it failed to load."}
+    try:
+        return call()
+    except kw.KwError as e:
+        return {"error": str(e)}
+    except Exception as e:  # noqa: BLE001
+        return {"error": f"{type(e).__name__}: {e}"}
+
+
+@mcp.tool()
+def keyword_status(product_type: str = "") -> dict:
+    """Keyword Research: where a product type stands. Call it first in every keyword research chat.
+    Without product_type: the types that have anything yet. With one (a triage type, e.g. 'Năut'): its products,
+    every playbook step (A1-A8, P1-P5, B1-B5, C1-C8) with its state, rows and cost, which DataForSEO endpoints each
+    step can fetch, the labels in use, the rule that says which Search Console searches belong to the type, and the
+    DataForSEO balance. Read-only and free."""
+    return _kw(lambda: kw.status(product_type))
+
+
+@mcp.tool()
+def keyword_fetch(product_type: str, step: str, endpoint: str, task: dict, go: bool = False, about: dict = None) -> dict:
+    """Keyword Research: one DataForSEO Labs or Google Ads call for one step of one product type, run and stored
+    inside Houston. task = one task as in the keyword playbook's Appendix A (location 2642 and language 'ro' are
+    added). Steps and endpoints: A2 serp_competitors; A3 page_intersection (or domain_intersection); A4
+    relevant_pages or ranked_keywords; A5 keyword_suggestions, related_keywords, keyword_ideas,
+    keywords_for_keywords; A6 keyword_suggestions (question filter); A7 search_volume, keyword_overview; P2
+    search_volume; P3 ranked_keywords (about={'sku': ...}).
+    go=False (the default) sends NOTHING: it returns the task and the most it can cost. Tell the user that cost and
+    wait for their yes, then call again with go=True. The answer is kept whole in kw_fetches.raw and the step's rows
+    are written to kw_rows; the result says how many. The call is refused when the balance can't cover it."""
+    return _kw(lambda: kw.fetch(product_type, step, endpoint, task, go, about))
+
+
+@mcp.tool()
+def keyword_save(product_type: str, step: str, rows: list = None, state: str = "", note: str = "", match: str = "",
+                 remove: list = None, file: str = "") -> dict:
+    """Keyword Research: save Claude's own sorting for one step of one product type. Free; writes only kw_ tables.
+    rows = [{'key'?, 'data'?, 'label'?}]: data is merged into the row, label is Claude's label. A label the user
+    changed in Houston is theirs and is never replaced (the result counts those). The key can be left out when data
+    says what the row is: A1 {word, from}; A2 {site}; A3, A5, A6, A7, A8, C1, C2, C6, C7, CX {search}; A4 {search,
+    site}; A8R {search, site, title}; P2 {sku, search}; P3 {sku, url, search}; P4 {sku, main, also, note}.
+    Part C, one row per main search (the search a page is written for):
+    C1 data: {search, group (a name for the group of searches), searches (the group's searches with their numbers,
+    as text), volume, intent, fit, gain (the extra click rate, e.g. '0.5%'), demand, effort (1-4), score,
+    extra_clicks (a month), idea (the page it could go to), note}: the playbook's score and each of its factors.
+    C2 data: {search, small_shops (on Google's first page), our_place (what a Google check showed, as text), note};
+    label = the reach: 'Within reach' (aim for place 3), 'Possible' (place 6) or 'Hard' (place 10).
+    C6 data: {search, owner (a SKU, a page path, or 'NEW: ...'), kind (product / category / blog post / new page),
+    why}. C3, C4 and C5 take no rows: the page works them out from A8's labels, the best month in the volumes and
+    the products' sales; set only their state and note.
+    C7 data: {search, owner (a SKU, a page path, or 'NEW: ...'), kind (product / category / blog post / new page),
+    reach, also: [...], questions: [...], note, order}. CX data: {search, why}.
+    state = 'done', 'shortened' or 'not done' sets the step's state; note says why it was shortened or what it found
+    (the user reads it on the page, so write it in plain words). match = the rule for which Search Console searches
+    belong to the type: a pattern matched on the folded search (lower case, no diacritics). remove = keys of rows
+    saved by mistake. file = for a long list: a .json file inside the Product Page SEO project (a path from its
+    folder, e.g. 'analysis/keyword-map/rows/naut_A5.json') holding the rows as a list, saved exactly like rows."""
+    def run():
+        out = {}
+        if match.strip():
+            out.update(kw.set_rule(product_type, match.strip()))
+        every = list(rows or []) + (kw.rows_from_file(file.strip()) if file.strip() else [])
+        if every:
+            out.update(kw.save_rows(product_type, step, every))
+        if remove:
+            out.update(kw.delete_rows(product_type, step, remove))
+        if state.strip():
+            out.update(kw.set_step(product_type, step, state, note))
+        elif note.strip():
+            cur = kw.steps(product_type).get(step, {}).get("state", "")
+            out.update(kw.set_step(product_type, step, cur, note))
+        if not out:
+            raise kw.KwError("Nothing to save: give rows, file, state, note, match or remove.")
+        return out
+    return _kw(run)
+
+
+@mcp.tool()
+def keyword_check_google(product_type: str, searches: list, sku: str = "", go: bool = False) -> dict:
+    """Keyword Research, step A8: Check Google's first page for up to 10 searches, on a phone and on a computer
+    (Romania), from the chat. The answers go to Check Google's own tables (serp_checks, serp_items), so the
+    product's Comparisons tab shows them too; sku = the product the searches are checked for ('' for none).
+    go=False (the default) sends NOTHING and returns the cost range. Tell the user the cost and wait for their yes,
+    then call again with go=True. Afterwards read the results with run_sql and label each search (A8) and each
+    result (A8R) with keyword_save."""
+    return _kw(lambda: kw.check_google(product_type, sku, searches, go))
+
+
+@mcp.tool()
+def keyword_load_saved(product_type: str, step: str, endpoint: str, file: str, about: dict = None) -> dict:
+    """Keyword Research: load a DataForSEO answer that was already paid for, exactly as a fetch would store it.
+    file = a .json file name inside the Product Page SEO project's data/dataforseo folder. Free; a file is loaded
+    once per type and step."""
+    return _kw(lambda: kw.load_saved(product_type, step, endpoint, file, about))
+
+
+# --- Keyword Research v2 (Product Analysis > Keyword Research v2): the lean run, four steps --------------------------
+# Two tools next to the five above, which stay as they are and fill both pages. v2 stores nothing of its own except
+# one short note per step.
+try:
+    import keyword_research_v2 as kw2
+except Exception:  # noqa: BLE001  (a missing or broken module must never stop the server)
+    kw2 = None
+
+
+def _kw2(call):
+    if kw is None or kw2 is None:
+        return {"error": "keyword_research_v2.py is missing from Houston's folder, or it failed to load."}
+    return _kw(call)
+
+
+@mcp.tool()
+def keyword_v2_status(product_type: str = "") -> dict:
+    """Keyword Research v2, the lean run in four steps (1 Where we stand, 2 What people search, 3 What Google shows,
+    4 The map). Call it first in a chat that runs v2 for a product type.
+    Without product_type: the types that have anything yet. With one (a triage type, e.g. 'Năut'): its products, each
+    step's state (worked out from the rows: nothing yet / started / done), what it holds, what was paid for it,
+    Claude's note, and how its rows are saved with keyword_fetch and keyword_save (v2 reads the same rows as the
+    first Keyword Research page, under that page's step codes). Also the labels in use and the DataForSEO balance.
+    Read-only and free. How each step is done: playbooks/keyword-research-v2.md in the Product Page SEO project."""
+    return _kw2(lambda: kw2.status(product_type))
+
+
+@mcp.tool()
+def keyword_v2_note(product_type: str, step: int, note: str) -> dict:
+    """Keyword Research v2: save Claude's note for one of the four steps (step = 1, 2, 3 or 4) of a product type.
+    The user reads it on the page under the step's name, so it says what the step found, in two or three plain
+    sentences: at most 400 characters, no step codes, every term explained. A longer note is refused and nothing
+    is saved. An empty note clears it. Free; writes only kw_steps."""
+    return _kw2(lambda: kw2.set_note(product_type, step, note))
 
 
 if __name__ == "__main__":

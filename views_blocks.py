@@ -19,6 +19,7 @@ import product_card
 import rules
 import url_inspection as ui
 import views
+import views_triage
 import winmentor as wm
 
 N = "%,.0f"
@@ -367,6 +368,7 @@ def _when(dt):
 
 
 def seo_quality(sku, rec, r):
+    views_triage.product_lines(sku)
     rows = rules.check(sku, rec)
     broken = [x for x in rows if x["status"] == rules.BREAKS]
     to_check = [x for x in rows if x["status"] == rules.CHECK]
